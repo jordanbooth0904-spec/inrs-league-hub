@@ -159,7 +159,7 @@ details.rulesec summary{cursor:pointer;padding:14px 16px;font:italic 900 17px va
 details.rulesec summary::-webkit-details-marker{display:none}
 details.rulesec summary::after{content:"+";color:var(--accent)}
 details.rulesec[open] summary::after{content:"\2212"}
-.rulebody{padding:0 16px 16px;white-space:pre-wrap;max-width:68ch;color:var(--fg)}
+.rulebody{padding:0 16px 16px;max-width:72ch;color:var(--fg)}.rulebody p{margin:0 0 10px}.rulebody ul,.rulebody ol{margin:0 0 10px;padding-left:22px}.rulebody li{margin:3px 0}.rulebody .tbl{margin:4px 0 12px}.rtbl{width:100%;min-width:0}.rtbl td,.rtbl th{white-space:normal}.rsearch{width:100%;max-width:520px}#rlist,#rlist .rulesec,.rulebody{min-width:0;max-width:100%}.rulebody .scroll{max-width:100%;overflow-x:auto}.rulebody{overflow-wrap:break-word}
 .empty{padding:28px 18px;text-align:center;border:1px dashed var(--line-2);border-radius:10px;color:var(--muted)}
 .empty b{display:block;color:var(--fg);font:italic 900 18px var(--display);text-transform:uppercase;margin-bottom:4px}
 .notice{padding:14px 16px;border-radius:10px;background:var(--panel-2);border:1px solid var(--line-2)}
@@ -632,9 +632,26 @@ function penSorted(){const rd=id=>{const r=S.races.find(x=>x.id===id);return r?n
 V.penalties=()=>{const y27=+selInfo().year>=2027,rep=y27?stwPublic():"",stw=authOn()&&y27?'<button class="btn sm" data-act="steward">Steward tools</button>':"";
   return'<section class="stack"><div class="sechead"><div class="lt">Penalties &amp; incidents</div>'+stw+"</div>"+rep+(S.penalties.length?'<div class="panel" style="padding:6px 8px">'+(rep?'<div class="lt" style="margin:8px">Official penalties</div>':"")+penTable(penSorted())+"</div>":rep?"":empty("Clean sheet so far","No steward decisions have been posted."))+"</section>";};
 
-V.rules=()=>{const rules=settings().rules;
-  return'<section class="stack"><div><div class="lt">Rulebook</div>'+(rules.length?'<div class="list">'+rules.map((r,i)=>'<details class="rulesec"'+(i===0?" open":"")+"><summary>"+esc(r.title||"Section "+(i+1))+'</summary><div class="rulebody">'+esc(r.body||"")+"</div></details>").join("")+"</div>":empty("Rulebook coming soon","The league rules will be posted here."))+
-    '</div><div class="panel"><div class="lt">How points work</div><p style="margin:0">'+pointsSummary()+"</p></div></section>";};
+/* ---------- rules: the league rule book (data/rules.json, built by tools/rules/build_rules.py) ---------- */
+function rulesFmt(body){const inl=t=>esc(t).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>");const L=String(body||"").split("\n");let h="",i=0;
+  while(i<L.length){const l=L[i];
+    if(/^\s*$/.test(l)){i++;continue;}
+    if(/^\|/.test(l)){const rows=[];while(i<L.length&&/^\|/.test(L[i]))rows.push(L[i++].replace(/^\||\|\s*$/g,"").split("|").map(c=>c.trim()));
+      h+='<div class="scroll"><table class="tbl rtbl"><thead><tr>'+rows[0].map(c=>"<th>"+inl(c)+"</th>").join("")+"</tr></thead><tbody>"+rows.slice(1).map(r=>"<tr>"+r.map(c=>"<td>"+inl(c)+"</td>").join("")+"</tr>").join("")+"</tbody></table></div>";continue;}
+    if(/^- /.test(l)){const it=[];while(i<L.length&&/^- /.test(L[i]))it.push(L[i++].slice(2));h+="<ul>"+it.map(x=>"<li>"+inl(x)+"</li>").join("")+"</ul>";continue;}
+    if(/^\d+\. /.test(l)){const it=[];while(i<L.length&&/^\d+\. /.test(L[i]))it.push(L[i++].replace(/^\d+\. /,""));h+="<ol>"+it.map(x=>"<li>"+inl(x)+"</li>").join("")+"</ol>";continue;}
+    h+="<p>"+inl(l)+"</p>";i++;}
+  return h;}
+function loadRules(){if(S.rb||S.rbLoading)return;S.rbLoading=true;fetch("data/rules.json?v="+Date.now().toString(36).slice(0,-4),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{S.rb=j&&Array.isArray(j.sections)?j:{sections:[]};S.rbLoading=false;draw();}).catch(()=>{S.rb={sections:[]};S.rbLoading=false;draw();});}
+V.rules=()=>{if(!S.rb){loadRules();if(!S.rb)return'<section class="stack">'+loading()+"</section>";}
+  const rb=S.rb,legacy=settings().rules||[],secs=rb.sections.length?rb.sections:legacy.map(r=>({title:r.title,group:"",body:r.body}));let grp=null,h="";
+  secs.forEach((x,i)=>{if(x.group&&x.group!==grp){grp=x.group;h+='<div class="lt rgrp" data-g="'+esc(grp)+'" style="margin:14px 0 6px">'+esc(grp)+"</div>";}
+    h+='<details class="rulesec" data-g="'+esc(x.group||"")+'"'+(i===0?" open":"")+"><summary>"+esc(x.title)+'</summary><div class="rulebody">'+rulesFmt(x.body)+"</div></details>";});
+  return'<section class="stack"><div class="sechead"><div><div class="lt">'+esc(rb.title||"Rulebook")+"</div>"+(rb.rev?'<div class="small muted">'+esc(rb.rev)+"</div>":"")+'</div>'+(rb.pdf?'<a class="btn sm" href="'+esc(rb.pdf)+'" target="_blank" rel="noopener" download>Download PDF</a>':"")+"</div>"+
+    (secs.length?'<input class="rsearch" id="rsearch" type="search" placeholder="Search the rules (e.g. EOL, stage, appeal)" aria-label="Search the rules">'+
+      '<div class="list" id="rlist">'+h+'</div><p class="hint" id="rnone" hidden>No rules match that search. Try another word.</p>'+(rb.note?'<p class="hint">'+esc(rb.note)+"</p>":"")
+      :empty("Rulebook coming soon","The league rules will be posted here."))+
+    '<div class="panel"><div class="lt">How points work</div><p style="margin:0">'+pointsSummary()+"</p></div></section>";};
 
 /* ---------- recaps: embeds on the website ---------- */
 function ytId(u){const m=String(u||"").match(/(?:youtu\.be\/|[?&]v=|\/embed\/|\/shorts\/|\/live\/)([\w-]{11})/);return m?m[1]:null;}
@@ -2468,6 +2485,10 @@ const CHANGE={
 function setPath(obj,path,val){const k=path.split(".");let o=obj;for(let i=0;i<k.length-1;i++){o=o[k[i]];if(o==null)return;}o[k[k.length-1]]=val;}
 document.addEventListener("click",e=>{const el=e.target.closest("[data-act]");if(!el||el.disabled)return;const fn=ACT[el.dataset.act];if(!fn)return;e.preventDefault();
   if(el.dataset.act!=="askdel"&&S.confirm&&!/^del/.test(el.dataset.act))S.confirm=null;fn(el.dataset.arg,el);});
+/* Rules search filters in place, so typing never loses focus. */
+document.addEventListener("input",e=>{if(e.target.id!=="rsearch")return;const q=e.target.value.trim().toLowerCase(),L=document.querySelectorAll("#rlist .rulesec"),seen={};let n=0;
+  L.forEach(d=>{const ok=!q||d.textContent.toLowerCase().includes(q);d.hidden=!ok;if(ok){n++;seen[d.dataset.g]=1;}if(q)d.open=ok;});
+  document.querySelectorAll("#rlist .rgrp").forEach(g=>{g.hidden=!seen[g.dataset.g];});const no=document.getElementById("rnone");if(no)no.hidden=n>0;});
 document.addEventListener("input",e=>{const p=e.target.dataset&&e.target.dataset.f;if(p)setPath(S.forms,p,e.target.type==="checkbox"?e.target.checked:e.target.value);});
 function findDriver(q){const v=String(q||"").trim().toLowerCase();if(!v)return null;const L=S.cmpAll||S.drivers;
   const ex=L.find(d=>dlabel(d).toLowerCase()===v);if(ex)return ex;
