@@ -1,6 +1,6 @@
 """Builds data/rules.json (the Rules tab) from the iNRS rule book.
 
-Source: iNRS 2026 Season 6 Rule Book, Rev 12.5.26 (second release, rules/iNRS-Rule-Book-Rev12.5.26.pdf).
+Source: iNRS 2026 Season 6 Rule Book, Rev 12.5.26 (third release, rules/iNRS-Rule-Book-Rev12.5.26.pdf).
 Sections follow the book's order and numbering. Wording is the book's, with spelling and grammar tidied.
 Body format the site understands: blank line = new paragraph, "- " = bullet, "1. " = numbered item,
 "| a | b |" rows = table (first row is the header), **bold**. When the rule book is revised, update the text
@@ -83,7 +83,7 @@ sec(R, "3. Start of race and restart guidelines", """
 - The leader has the option of lane choice and is the control car. The race starts on the iRacing green.
 - The 2nd place driver at the start must maintain speed so as not to jump the start. All starts and restarts will be reviewed (black flag if found in violation of this rule).
 - You are required to start where you qualify; no EOLs will be given.
-- No lane change will be allowed until your car crosses the start/finish line on the initial start of the race. If caught, a black flag may be issued.
+- No lane change will be allowed until your car crosses the start/finish line on the initial start of the race and on all restarts. If caught, a black flag may be issued.
 - The apron is out of bounds until after the start/finish line. If caught using it, a black flag will be given.
 - The field must maintain pace car speed within +/- 3 MPH while pacing to the green.
 - On the start, drivers must stay within one to one-and-a-half car lengths of the driver in front of them.
