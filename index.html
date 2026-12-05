@@ -1758,23 +1758,26 @@ V.bets=()=>{needSeasons();const B=book(),br=bankroll();
 
 
 /* ---------- teams ---------- */
-/* 2027 team scoring: each race, a team scores the race points of its two best finishers added together.
-   A team with fewer than two drivers in the race scores 0 that week. Teams come from the entry list
-   (driver.team). Duels count; other non-points races don't. */
+/* 2027 team scoring (rule book, Cup Series "Team Points and Explanation"): each driver gets points on finishing
+   order only (no stage or fastest-lap points); a team's points for the week are the average of its top 2
+   finishers. A team needs at least 2 drivers in the race to score (0 otherwise). Max 4 drivers per team for
+   scoring. Teams come from the entry list (driver.team). Duels count (Duel finishing points); other non-points
+   races don't. Totals are kept doubled internally so halves add up exactly. */
+const finPts=(r,fin)=>{fin=int(fin);if(!fin)return 0;return r.duel?(PROV_RULES.duel[fin-1]||0):(PROV_RULES.finish[fin-1]||1);};
 function teamCalc(){if(+selInfo().year<2027)return null;const races=sortedRaces().filter(r=>r.status==="complete"&&(r.results||[]).length&&(!r.exhibition||r.duel)),T={};
   const tm=id=>{const d=drv(id);return d&&d.team?String(d.team).trim():"";};
   S.drivers.forEach(d=>{const t=tm(d.id);if(t&&d.active!==false)T[t]=T[t]||{team:t,pts:0,weeks:0,wins:0,last:null,log:[]};});
   races.forEach(r=>{const by={};r.results.forEach(x=>{const t=tm(x.driverId);if(t&&int(x.fin))(by[t]=by[t]||[]).push(x);});
-    Object.keys(T).forEach(t=>{const L=(by[t]||[]).sort((a,b)=>int(a.fin)-int(b.fin)),two=L.length>=2?L.slice(0,2):[],p=two.reduce((a,x)=>a+num(x.pts,0),0);
-      T[t].pts+=p;if(two.length)T[t].weeks++;if(L.some(x=>int(x.fin)===1))T[t].wins++;T[t].last={r,pts:p,two,ran:L.length};T[t].log.push({r,pts:p,two,ran:L.length});});});
+    Object.keys(T).forEach(t=>{const L=(by[t]||[]).sort((a,b)=>int(a.fin)-int(b.fin)),two=L.length>=2?L.slice(0,2):[],p2=two.reduce((a,x)=>a+finPts(r,x.fin),0),p=p2/2;
+      T[t].p2=(T[t].p2||0)+p2;T[t].pts=T[t].p2/2;if(two.length)T[t].weeks++;if(L.some(x=>int(x.fin)===1))T[t].wins++;T[t].last={r,pts:p,two,ran:L.length};T[t].log.push({r,pts:p,two,ran:L.length});});});
   const out=Object.values(T).sort((a,b)=>b.pts-a.pts||b.wins-a.wins||a.team.localeCompare(b.team));out.forEach((t,i)=>t.pos=i+1);return out.length?{list:out,races}:null;}
 function teamsCalcView(tc){const L=tc.list,lead=L[0].pts,roster=t=>S.drivers.filter(d=>d.active!==false&&String(d.team||"").trim()===t).sort((a,b)=>(parseInt(a.number)||999)-(parseInt(b.number)||999));
   const lastR=tc.races[tc.races.length-1];
   return'<div class="panel" style="padding:6px 8px"><div class="scroll"><table class="tbl"><thead><tr><th>Pos</th><th>Team</th><th class="n">Pts</th><th class="n">Gap</th>'+(lastR?'<th class="n">Last race</th>':"")+'<th class="n">Weeks scored</th><th class="n">Wins</th></tr></thead><tbody>'+
-    L.map(t=>"<tr><td>"+posBadge(t.pos)+'</td><td class="wrapcell"><b>'+esc(t.team)+'</b><div class="small teamroster">'+roster(t.team).map(d=>dlink(d.id)).join(", ")+'</div></td><td class="n"><span class="pts">'+fmtN(t.pts)+'</span></td><td class="n muted">'+(t.pos>1?"−"+fmtN(lead-t.pts):"Leader")+"</td>"+
-      (lastR?'<td class="n"'+(t.last&&t.last.two.length?' title="'+esc(t.last.two.map(x=>(drv(x.driverId)||{}).name+" P"+x.fin+" ("+num(x.pts,0)+")").join(" + "))+'"':"")+">"+(t.last?(t.last.two.length?fmtN(t.last.pts):'<span class="muted small">'+(t.last.ran?"1 driver":"none")+" · 0</span>"):"–")+"</td>":"")+
+    L.map(t=>"<tr><td>"+posBadge(t.pos)+'</td><td class="wrapcell"><b>'+esc(t.team)+'</b><div class="small teamroster">'+roster(t.team).map(d=>dlink(d.id)).join(", ")+(roster(t.team).length>4?' <span style="color:var(--bad)">('+roster(t.team).length+" drivers; max 4 for scoring)</span>":"")+'</div></td><td class="n"><span class="pts">'+fmtN(t.pts)+'</span></td><td class="n muted">'+(t.pos>1?"−"+fmtN(lead-t.pts):"Leader")+"</td>"+
+      (lastR?'<td class="n"'+(t.last&&t.last.two.length?' title="'+esc("Average of "+t.last.two.map(x=>(drv(x.driverId)||{}).name+" P"+x.fin+" ("+finPts(t.last.r,x.fin)+")").join(" and "))+'"':"")+">"+(t.last?(t.last.two.length?fmtN(t.last.pts):'<span class="muted small">'+(t.last.ran?"1 driver":"none")+" · 0</span>"):"–")+"</td>":"")+
       '<td class="n">'+t.weeks+(tc.races.length?" / "+tc.races.length:"")+'</td><td class="n">'+t.wins+"</td></tr>").join("")+
-    '</tbody></table></div></div><p class="hint">Each race, a team scores the points of its two best finishers added together. A team needs two drivers in the race to score; with fewer it gets 0 that week. Hover "Last race" to see who counted.</p>';}
+    '</tbody></table></div></div><p class="hint">Each race, every driver gets points for their finishing position only (no stage points), and a team scores the average of its top 2 finishers. A team needs at least 2 drivers in the race to score; with fewer it gets 0 that week. Max 4 drivers per team. Hover "Last race" to see who counted.</p>';}
 function teamsView(){const o=S.calc.off,T=(o&&o.teams)||[];if(!T.length){const tc=teamCalc();return tc?teamsCalcView(tc):empty("No team standings yet","");}
   if(o.teamsManual){const lead=num(T[0].pts,0),roster=team=>S.calc.standings.filter(s=>s.off&&String(s.off.team||"").toLowerCase()===String(team).toLowerCase()).sort((a,b)=>a.off.pos-b.off.pos);let line=false;
     return'<div class="panel" style="padding:6px 8px"><div class="scroll"><table class="tbl"><thead><tr><th>Pos</th><th>Team</th><th class="n">Pts</th><th class="n">Gap</th></tr></thead><tbody>'+

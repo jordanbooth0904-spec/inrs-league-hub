@@ -23,7 +23,9 @@ Trucks: 461 results and every season total match. The only differences are two C
 SimRacerHub displays as 0 while taking the full penalty off the season total, as the engine does.
 
 ## Team points (2027)
-Each race, a team scores the race points (finish + stage + fastest lap, after penalties) of its two best finishers
-added together. A team with fewer than two drivers in the race scores 0 that week. Teams come from the entry list
-in the site's Admin tab. Duels count; other non-points races (All-Star) don't. The site computes team standings
-live from the results (`teamCalc()` in index.html); 2026 and earlier keep the posted team tables.
+Per the rule book (Rev 12.5.26, Cup Series "Team Points and Explanation"): each race, every driver gets points for
+their finishing position only (no stage or fastest-lap points), and a team scores the average of its top 2
+finishers. A team with fewer than two drivers in the race scores 0 that week. Maximum of 4 drivers per team for
+scoring. Teams come from the entry list in the site's Admin tab. Duels count (Duel finishing points); other
+non-points races (All-Star) don't. The site computes team standings live from the results (`teamCalc()` in
+index.html); 2026 and earlier keep the posted team tables.
