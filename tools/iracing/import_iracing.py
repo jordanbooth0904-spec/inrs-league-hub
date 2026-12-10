@@ -62,6 +62,7 @@ def main():
                 if e.get('name'): d['name'] = e['name']
                 if e.get('custId'): d['custId'] = str(e['custId'])
                 if e.get('free'): d['freeEntry'] = True
+                if e.get('champ'): d['champ'] = True  # Trucks: declared for the championship
     STW = json.load(open(a.stewards))['races'] if a.stewards else {}
     if STW:  # published steward decisions become this race's penalties (replacing earlier copies)
         today = datetime.date.today().isoformat()

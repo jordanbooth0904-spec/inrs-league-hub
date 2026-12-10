@@ -601,16 +601,16 @@ V.drivers=()=>{const c=S.calc;if(S.driverSel&&c.D[S.driverSel])return driverDeta
   return'<section><div class="lt">Drivers</div><div class="dtools"><div class="subtabs" role="group" aria-label="Sort drivers">'+opt("rank","Standings")+opt("num","Car number")+opt("name","Name")+
     '</div><button class="btn sm" data-act="compare" data-arg="">Head to head</button><input id="dsearch" type="search" placeholder="Search name, number or team" value="'+esc(SORT.q)+'" aria-label="Search drivers"></div>'+
     (ent?entryPanel(ent):"")+(list.length?'<div class="dgrid">'+list.map(s=>{const rk=c.rank[s.driver.id];
-    return'<button class="dcard" data-act="driver" data-arg="'+esc(s.driver.id)+'"><span class="big">'+(s.driver.number!==undefined&&String(s.driver.number)!==""?"#"+esc(s.driver.number):"—")+'</span><span class="nm">'+esc(s.driver.name)+'</span><span class="st">'+(rk?"P"+rk+" · "+fmtN(s.total)+" pts · "+plural(s.off?num(s.off.wins,0):s.wins,"win"):"No starts yet")+"</span>"+(s.driver.tier?'<span class="st">'+tierChip(s.driver.tier)+"</span>":"")+"</button>";}).join("")+"</div>":empty("No drivers match","Try a different name, number or team."))+"</section>";};
+    return'<button class="dcard" data-act="driver" data-arg="'+esc(s.driver.id)+'"><span class="big">'+(s.driver.number!==undefined&&String(s.driver.number)!==""?"#"+esc(s.driver.number):"—")+'</span><span class="nm">'+esc(s.driver.name)+'</span><span class="st">'+(rk?"P"+rk+" · "+fmtN(s.total)+" pts · "+plural(s.off?num(s.off.wins,0):s.wins,"win"):"No starts yet")+"</span>"+(s.driver.tier?'<span class="st">'+tierChip(s.driver.tier)+" "+champChip(s.driver)+"</span>":"")+"</button>";}).join("")+"</div>":empty("No drivers match","Try a different name, number or team."))+"</section>";};
 
 function charterLine(id){const c=charterStatus(id);return c.ok?"guaranteed spot kept ("+c.starts+" of the first 10 races)":c.lost?"started "+c.starts+" of the first 10 races; now an open entry":c.starts+" of 6 required starts in the first 10 races";}
-function entryPanel(E){const ids=Object.keys(E),cnt=t=>ids.filter(id=>E[id].tier===t).length,ch=ids.filter(id=>E[id].tier<=2).map(id=>({id,e:E[id],c:charterStatus(id)}));const anyRun=ch.some(x=>x.c.done>0);
-  return'<div class="panel" style="padding:10px 12px;margin-bottom:12px"><div class="row" style="gap:6px;align-items:center"><b>'+ids.length+" entries</b>"+[1,2,3,4].map(t=>cnt(t)?'<span class="pill">'+tierChip(t)+" "+cnt(t)+(TIER_CAP[t]?" / "+TIER_CAP[t]:"")+"</span>":"").join("")+"</div>"+
-    (anyRun?'<details style="margin-top:8px"><summary class="small">Charter attendance (6 of the first 10 races)</summary><div class="scroll"><table class="tbl"><thead><tr><th>Driver</th><th>Tier</th><th class="n">Starts</th><th>Status</th></tr></thead><tbody>'+
+function entryPanel(E){const z=tierSet(),ids=Object.keys(E),cnt=t=>ids.filter(id=>E[id].tier===t).length,ch=ids.filter(id=>z.charter(E[id].tier)).map(id=>({id,e:E[id],c:charterStatus(id)}));const anyRun=ch.some(x=>x.c.done>0);
+  return'<div class="panel" style="padding:10px 12px;margin-bottom:12px"><div class="row" style="gap:6px;align-items:center"><b>'+ids.length+" entries</b>"+z.ids.map(t=>cnt(t)?'<span class="pill">'+tierChip(t)+" "+cnt(t)+(z.cap[t]?" / "+z.cap[t]:"")+"</span>":"").join("")+(z.trucks&&ids.some(id=>E[id].champ)?'<span class="pill">'+champChip({champ:1})+" "+ids.filter(id=>E[id].champ).length+"</span>":"")+"</div>"+
+    (anyRun?'<details style="margin-top:8px"><summary class="small">Charter attendance (6 of the first 10 races)</summary><div class="scroll"><table class="tbl"><thead><tr><th>Driver</th><th>'+(z.trucks?"Entry":"Tier")+'</th><th class="n">Starts</th><th>Status</th></tr></thead><tbody>'+
       ch.sort((a,b)=>a.c.starts-b.c.starts).map(x=>"<tr><td>"+(drv(x.id)?dlink(x.id):esc(x.e.name))+"</td><td>"+tierChip(x.e.tier)+'</td><td class="n">'+x.c.starts+" / "+x.c.done+"</td><td>"+(x.c.ok?'<span style="color:var(--ok)">Kept</span>':x.c.lost?'<span style="color:var(--bad)">Now an open entry</span>':"Needs "+x.c.need+" more")+"</td></tr>").join("")+
-      '</tbody></table></div><p class="hint">Approved substitutes count toward attendance; stewards adjust these by hand.</p></details>':'<p class="hint" style="margin:6px 0 0">Tier 1 and Tier 2 charters keep their guaranteed spot by starting 6 of the first 10 races.</p>')+"</div>";}
+      '</tbody></table></div><p class="hint">Approved substitutes count toward attendance; stewards adjust these by hand.</p></details>':'<p class="hint" style="margin:6px 0 0">'+(z.trucks?"Chartered trucks":"Tier 1 and Tier 2 charters")+' keep their guaranteed spot by starting 6 of the first 10 races.</p>')+"</div>";}
 function driverDetail(s){const c=S.calc,d=s.driver,rk=c.rank[d.id],pens=S.penalties.filter(p=>p.driverId===d.id);
-  let h='<section class="stack"><div><button class="btn sm ghost" data-act="nav" data-arg="drivers">← All drivers</button></div><div class="dhero"><span class="big">'+(d.number!==undefined&&String(d.number)!==""?"#"+esc(d.number):"—")+'</span><div><h1>'+esc(d.name)+'</h1><div class="muted">'+(rk?"P"+rk+" in points":"No starts yet")+(d.team?" · "+esc(d.team):"")+(d.custId?" · iRacing ID "+esc(d.custId):"")+"</div>"+(d.tier?'<div style="margin-top:6px">'+tierChip(d.tier)+' <span class="small muted">'+esc(TIERS[d.tier][2])+(d.tier<=2?" · "+charterLine(d.id):"")+"</span></div>":"")+"</div></div>";
+  let h='<section class="stack"><div><button class="btn sm ghost" data-act="nav" data-arg="drivers">← All drivers</button></div><div class="dhero"><span class="big">'+(d.number!==undefined&&String(d.number)!==""?"#"+esc(d.number):"—")+'</span><div><h1>'+esc(d.name)+'</h1><div class="muted">'+(rk?"P"+rk+" in points":"No starts yet")+(d.team?" · "+esc(d.team):"")+(d.custId?" · iRacing ID "+esc(d.custId):"")+"</div>"+(d.tier?'<div style="margin-top:6px">'+tierChip(d.tier)+" "+champChip(d)+' <span class="small muted">'+esc((tierSet().names[d.tier]||[,,""])[2])+(tierSet().charter(d.tier)?" · "+charterLine(d.id):"")+"</span></div>":"")+"</div></div>";
   {const W=(dotrWinners()[d.id]||[]).filter(w=>w.k===S.sel);if(W.length)h+='<div class="row"><span class="pill dotrpill">Driver of the Race ×'+W.length+'</span><span class="small muted">'+W.map(w=>"Rd "+esc(w.r.round)+" "+esc(trackOf(w.r.track).label)).join(" · ")+"</span></div>";}
   const o=s.off;
   h+='<div class="tiles">'+tile(fmtN(s.total),"Points")+tile(s.starts,"Starts")+tile(s.wins,"Wins")+tile(s.top5,"Top 5s")+tile(s.top10,"Top 10s")+(o&&o.podiums!=null?tile(o.podiums,"Podiums"):"")+tile(s.poles,"Poles")+tile(s.led,"Laps led")+(o?tile(o.stgPts,"Stage pts")+tile(o.stgWins,"Stage wins"):"")+tile(s.avgFin?s.avgFin.toFixed(1):"–","Avg finish")+tile(s.avgStart?s.avgStart.toFixed(1):"–","Avg start")+tile(s.best??"–","Best finish")+tile(s.inc+"x","Incidents")+tile(s.starts?(s.inc/s.starts).toFixed(1)+"x":"–","Inc per race")+tile(s.dnf,"DNFs")+(o&&o.rating!=null?tile(Number(o.rating).toFixed(1),"Avg rating"):"")+
@@ -2107,7 +2107,7 @@ function cleanSite(j){const o={settings:{},overrides:{}};if(!j||typeof j!=="obje
   o.entries={};const en=j.entries&&typeof j.entries==="object"?j.entries:{};
   Object.entries(en).forEach(([season,list])=>{if(!/^(cup|trucks|xfinity)-20\d\d$/.test(season)||!list||typeof list!=="object")return;o.entries[season]={};
     Object.entries(list).forEach(([id,v])=>{if(!v||typeof v!=="object"||!/^[a-z0-9-]{1,60}$/.test(id))return;const t=+v.tier;
-      o.entries[season][id]={name:T(v.name,60),number:T(v.number,4),tier:t>=1&&t<=4?t:3,team:T(v.team,60),custId:/^\d{1,9}$/.test(String(v.custId||""))?String(v.custId):"",free:v.free===true};});});
+      o.entries[season][id]={name:T(v.name,60),number:T(v.number,4),tier:t>=1&&t<=4?t:3,team:T(v.team,60),custId:/^\d{1,9}$/.test(String(v.custId||""))?String(v.custId):"",free:v.free===true,champ:v.champ===true};});});
   return o;}
 async function loadSite(){const u=liveDb();if(!u)return;try{const r=await fetch(u+"/site.json",{cache:"no-store"});if(!r.ok)return;S.site=cleanSite(await r.json());applySel();draw();if(me())appMineLoad();}catch(e){}}
 /* The season's races with the admin's schedule changes applied (originals are never modified). */
@@ -2119,11 +2119,17 @@ function ovRaces(key,races){const O=S.site&&S.site.overrides[key];if(!O)return r
    once a season has an entry list, drivers who aren't on it are shown as inactive. */
 const TIERS=[null,["Tier 1","Hendrick","Charter"],["Tier 2","Roush","Charter"],["Tier 3","Open","Open entry"],["Tier 4","Crown Jewel Ringer","Limited starts"]];
 const TIER_CAP={1:20,2:10};
+/* Cup: Tiers 1-4 (20 Tier 1 + 10 Tier 2 charters). Trucks (rule book): 24 charters, everyone else open, and drivers
+   declare at the start of the season whether they're running for the championship. Truck entries use tier 1 for
+   a charter and tier 3 for an open entry. */
+const TRUCK_TIERS=[null,["Charter","Charter","Guaranteed starting spot"],null,["Open","Open","Must qualify"],null];
+function tierSet(series){series=series||selInfo().series;return series==="trucks"?{ids:[1,3],cap:{1:24},names:TRUCK_TIERS,charter:t=>t===1,trucks:true}:{ids:[1,2,3,4],cap:TIER_CAP,names:TIERS,charter:t=>t<=2,trucks:false};}
 function entriesFor(key){const E=S.site&&S.site.entries&&S.site.entries[key];return E&&Object.keys(E).length?E:null;}
 function ovDrivers(key,drivers){const E=entriesFor(key);if(!E)return drivers;
-  const out=drivers.map(d=>{const e=E[d.id];return e?Object.assign({},d,{name:e.name||d.name,number:e.number,team:e.team,tier:e.tier,free:e.free,custId:e.custId||d.custId||"",active:true}):Object.assign({},d,{active:false});});
-  Object.entries(E).forEach(([id,e])=>{if(!drivers.some(d=>d.id===id))out.push({id,name:e.name||id,number:e.number,team:e.team,tier:e.tier,free:e.free,custId:e.custId,active:true});});return out;}
-const tierChip=t=>t?'<span class="tier tier'+t+'" title="'+esc(TIERS[t][0]+" · "+TIERS[t][1])+'">T'+t+" "+esc(TIERS[t][1])+"</span>":"";
+  const out=drivers.map(d=>{const e=E[d.id];return e?Object.assign({},d,{name:e.name||d.name,number:e.number,team:e.team,tier:e.tier,free:e.free,champ:e.champ,custId:e.custId||d.custId||"",active:true}):Object.assign({},d,{active:false});});
+  Object.entries(E).forEach(([id,e])=>{if(!drivers.some(d=>d.id===id))out.push({id,name:e.name||id,number:e.number,team:e.team,tier:e.tier,free:e.free,champ:e.champ,custId:e.custId,active:true});});return out;}
+const tierChip=(t,series)=>{const z=tierSet(series),n=t&&z.names[t];if(!n)return"";return z.trucks?'<span class="tier tier'+t+'" title="'+esc(n[2])+'">'+esc(n[0])+"</span>":'<span class="tier tier'+t+'" title="'+esc(n[0]+" · "+n[1])+'">T'+t+" "+esc(n[1])+"</span>";};
+const champChip=d=>d&&d.champ?'<span class="tier tier4" title="Declared for the championship">Title run</span>':"";
 /* Charter attendance: a Tier 1/2 entry must start 6 of the first 10 points races to keep its guaranteed spot. */
 function charterStatus(id){const first=sortedRaces().filter(r=>!r.exhibition&&!r.duel).slice(0,10),done=first.filter(r=>r.status==="complete");
   const n=done.filter(r=>(r.results||[]).some(x=>x.driverId===id)).length,left=first.length-done.length;
@@ -2180,25 +2186,25 @@ V.siteadmin=()=>{const m=me();
   return h+"</section>";};
 function entryAdmin(i){const E=(S.site&&S.site.entries&&S.site.entries[i.key])||{},f=S.forms.ent,ids=Object.keys(E);
   const base=(isMain()?(S.M&&S.M.drivers):(S.arch[i.key]&&S.arch[i.key].drivers))||[],known=base.concat(ids.filter(id=>!base.some(d=>d.id===id)).map(id=>({id,name:E[id].name})));
-  const cnt=t=>ids.filter(id=>E[id].tier===t).length,nums={},nmOf=id=>E[id].name||((base.find(d=>d.id===id)||{}).name)||id;ids.forEach(id=>{const n=String(E[id].number||"");if(n)(nums[n]=nums[n]||[]).push(nmOf(id));});
-  const dup=Object.entries(nums).filter(([,v])=>v.length>1),over=[1,2].filter(t=>cnt(t)>TIER_CAP[t]);
+  const z=tierSet(i.series),cnt=t=>ids.filter(id=>E[id].tier===t).length,nums={},nmOf=id=>E[id].name||((base.find(d=>d.id===id)||{}).name)||id;ids.forEach(id=>{const n=String(E[id].number||"");if(n)(nums[n]=nums[n]||[]).push(nmOf(id));});
+  const dup=Object.entries(nums).filter(([,v])=>v.length>1),over=Object.keys(z.cap).map(Number).filter(t=>cnt(t)>z.cap[t]);
   const teams=[...new Set(known.map(d=>(E[d.id]&&E[d.id].team)||d.team).filter(Boolean))].sort();
   const sel=(id,L,v)=>'<select id="'+id+'">'+L.map(([k,l])=>'<option value="'+esc(k)+'"'+(String(k)===String(v)?" selected":"")+">"+esc(l)+"</option>").join("")+"</select>";
   const inp=(id,v,a)=>'<input id="'+id+'" value="'+esc(v==null?"":v)+'" '+(a||"")+">";
-  let h='<div class="panel" style="padding:6px 8px"><div class="sechead" style="margin:8px"><div class="lt">Entry list · '+esc(i.year+" "+serName(i.series,i.year))+'</div><span class="hint">Numbers, drivers and tiers for this season</span></div>'+
-    '<div class="row" style="margin:0 8px 8px;gap:6px">'+[1,2,3,4].map(t=>'<span class="pill">'+tierChip(t)+" "+cnt(t)+(TIER_CAP[t]?" / "+TIER_CAP[t]:"")+"</span>").join("")+'<span class="pill">'+ids.length+" entries</span></div>"+
+  let h='<div class="panel" style="padding:6px 8px"><div class="sechead" style="margin:8px"><div class="lt">Entry list · '+esc(i.year+" "+serName(i.series,i.year))+'</div><span class="hint">Numbers, drivers and '+(z.trucks?"charters":"tiers")+' for this season</span></div>'+
+    '<div class="row" style="margin:0 8px 8px;gap:6px">'+z.ids.map(t=>'<span class="pill">'+tierChip(t,i.series)+" "+cnt(t)+(z.cap[t]?" / "+z.cap[t]:"")+"</span>").join("")+(z.trucks?'<span class="pill">'+champChip({champ:1})+" "+ids.filter(id=>E[id].champ).length+"</span>":"")+'<span class="pill">'+ids.length+" entries</span></div>"+
     (dup.length?'<div class="notice" style="margin:0 8px 8px">Number used twice: '+dup.map(([n,v])=>"#"+esc(n)+" ("+esc(v.join(", "))+")").join("; ")+"</div>":"")+
-    (over.length?'<div class="notice" style="margin:0 8px 8px">More charters than allowed: '+over.map(t=>"Tier "+t+" has "+cnt(t)+" of "+TIER_CAP[t]).join("; ")+"</div>":"")+
+    (over.length?'<div class="notice" style="margin:0 8px 8px">More charters than allowed: '+over.map(t=>(z.trucks?"Charters":"Tier "+t)+": "+cnt(t)+" of "+z.cap[t]).join("; ")+"</div>":"")+
     '<div style="margin:8px"><div class="lt">'+(f&&f.id?"Edit entry":"Add an entry")+'</div><div class="fgrid">'+
     field("Driver",sel("entDrv",[["","Choose a driver"],["__new","New driver (type the name below)"]].concat(known.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name))).map(d=>[d.id,d.name+(E[d.id]?" (entered)":"")])),f&&f.id||""))+
     field("New driver name",inp("entName",f&&f.id?"":"",'placeholder="Only for someone not in the list"'))+field("Car number",inp("entNum",f&&f.number,'inputmode="numeric" maxlength="3"'))+
-    field("Tier",sel("entTier",[1,2,3,4].map(t=>[t,TIERS[t][0]+" · "+TIERS[t][1]]),f&&f.tier||3))+field("Team",inp("entTeam",f&&f.team,'list="entTeams"')+'<datalist id="entTeams">'+teams.map(t=>'<option value="'+esc(t)+'">').join("")+"</datalist>")+
+    field(z.trucks?"Entry":"Tier",sel("entTier",z.ids.map(t=>[t,z.trucks?z.names[t][0]+" · "+z.names[t][2]:z.names[t][0]+" · "+z.names[t][1]]),f&&f.tier&&z.ids.includes(+f.tier)?f.tier:3))+field("Team",inp("entTeam",f&&f.team,'list="entTeams"')+'<datalist id="entTeams">'+teams.map(t=>'<option value="'+esc(t)+'">').join("")+"</datalist>")+
     field("iRacing ID (optional)",inp("entCust",f&&f.custId,'inputmode="numeric" placeholder="Helps match results"'))+"</div>"+
-    '<label class="row" style="gap:8px;margin-top:10px"><input type="checkbox" id="entFree" style="width:auto"'+(f&&f.free?" checked":"")+"> Free entry (defending champion)</label>"+
+    '<label class="row" style="gap:8px;margin-top:10px"><input type="checkbox" id="entFree" style="width:auto"'+(f&&f.free?" checked":"")+"> Free entry (defending champion)</label>"+(z.trucks?'<label class="row" style="gap:8px;margin-top:6px"><input type="checkbox" id="entChamp" style="width:auto"'+(f&&f.champ?" checked":"")+"> Running for the championship (declared at the start of the season)</label>":"")+
     '<div class="row" style="margin-top:10px"><button class="btn sm primary" data-act="entsave">'+(f&&f.id?"Save changes":"Add entry")+"</button>"+(f?'<button class="btn sm ghost" data-act="entcancel">Cancel</button>':"")+(ids.length?"":'<button class="btn sm" data-act="entcopy">Start from last season\'s drivers</button>')+"</div></div>";
   if(ids.length){const rows=ids.map(id=>Object.assign({id},E[id],{name:nmOf(id)})).sort((a,b)=>(parseInt(a.number)||999)-(parseInt(b.number)||999)||String(a.name).localeCompare(String(b.name)));
-    h+='<div class="scroll"><table class="tbl"><thead><tr><th class="n">#</th><th>Driver</th><th>Tier</th><th>Team</th><th class="n">iRacing ID</th><th></th></tr></thead><tbody>'+
-      rows.map(e=>'<tr><td class="n"><b>'+esc(e.number||"–")+"</b></td><td>"+esc(e.name)+(e.free?' <span class="muted small">free entry</span>':"")+"</td><td>"+tierChip(e.tier)+"</td><td>"+esc(e.team||"–")+'</td><td class="n muted">'+esc(e.custId||"–")+
+    h+='<div class="scroll"><table class="tbl"><thead><tr><th class="n">#</th><th>Driver</th><th>'+(z.trucks?"Entry":"Tier")+'</th><th>Team</th><th class="n">iRacing ID</th><th></th></tr></thead><tbody>'+
+      rows.map(e=>'<tr><td class="n"><b>'+esc(e.number||"–")+"</b></td><td>"+esc(e.name)+(e.free?' <span class="muted small">free entry</span>':"")+"</td><td>"+tierChip(e.tier,i.series)+" "+(z.trucks?champChip(e):"")+"</td><td>"+esc(e.team||"–")+'</td><td class="n muted">'+esc(e.custId||"–")+
         '</td><td><div class="row" style="flex-wrap:nowrap"><button class="btn sm" data-act="entedit" data-arg="'+esc(e.id)+'">Edit</button><button class="btn sm ghost" data-act="entdel" data-arg="'+esc(e.id)+'">Remove</button></div></td></tr>').join("")+"</tbody></table></div>";}
   else h+='<p class="hint" style="margin:8px">No entries yet. Until you add one, the site shows last season\'s drivers for this season.</p>';
   return h+"</div>";}
@@ -2211,11 +2217,11 @@ const ADM_ACT={
     if(num&&!/^\d{1,3}$/.test(num))return toast("Car numbers are 1 to 3 digits.",true);const cu=val("entCust");if(cu&&!/^\d{1,9}$/.test(cu))return toast("The iRacing ID is a number.",true);
     const clash=Object.entries(E).find(([o,e])=>o!==id&&num&&String(e.number)===num);if(clash&&!confirm("#"+num+" is already "+(clash[1].name||clash[0])+". Use it anyway?"))return;
     const base=(isMain()?(S.M&&S.M.drivers):(S.arch[k]&&S.arch[k].drivers))||[],d=base.find(x=>x.id===id),t=int(val("entTier"))||3;
-    const v={name:nm&&!d?nm:(d?d.name:(E[id]&&E[id].name)||nm||id),number:num,tier:t,team:val("entTeam"),custId:cu||(d&&d.custId)||"",free:document.getElementById("entFree").checked||null,at:Date.now()};
+    const v={name:nm&&!d?nm:(d?d.name:(E[id]&&E[id].name)||nm||id),number:num,tier:t,team:val("entTeam"),custId:cu||(d&&d.custId)||"",free:document.getElementById("entFree").checked||null,champ:(document.getElementById("entChamp")||{}).checked||null,at:Date.now()};
     if(await sitePut("site/entries/"+k+"/"+id,v,E[id]?"Entry updated.":"Entry added."))S.forms.ent=null;draw();},
   async entdel(id){if(!confirm("Remove this entry?"))return;await sitePut("site/entries/"+selInfo().key+"/"+id,null,"Entry removed.");},
   async entcopy(){const k=selInfo().key,base=(isMain()?(S.M&&S.M.drivers):(S.arch[k]&&S.arch[k].drivers))||[],act=base.filter(d=>d.active!==false);
-    if(!confirm("Add all "+act.length+" drivers from this season's list as Tier 3 (Open) entries with their current numbers and teams? You can change each one after."))return;
+    if(!confirm("Add all "+act.length+" drivers from this season's list as "+(tierSet().trucks?"open entries":"Tier 3 (Open) entries")+" with their current numbers and teams? You can change each one after."))return;
     const all={};act.forEach(d=>{all[d.id]={name:d.name,number:String(d.number||""),tier:3,team:d.team||"",custId:d.custId||"",at:Date.now()};});await sitePut("site/entries/"+k,all,"Entries added. Set each driver's tier.");},
   siteadmin(){S.view="siteadmin";setHash();draw();window.scrollTo(0,0);},
   async admbanner(){const t=val("admBanText");await sitePut("site/settings/banner",t?{text:t,link:val("admBanLink"),until:val("admBanUntil")}:null,t?"Banner saved.":"Banner turned off.");},
