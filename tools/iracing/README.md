@@ -42,3 +42,10 @@ Before importing a race, its report must be published. Then:
      `tops`; re-export the race.
    - Incident points (not overturned) and applied penalties become `stw-<race>-<id>` penalties, replacing earlier copies.
    - The stage uses 33% of the scheduled distance (iRacing's `race_laps`), so overtime doesn't move it.
+
+## The Chase (2027)
+`tools/scoring/standings.py <file> <series> --write` (step 4 above; use `data/trucks-2027.json trucks` for Trucks) marks
+the Chase cut line during the regular season and applies the reset once the regular-season finale is scored:
+Cup top 16 after 26 points races (Darlington, round 28) reset to 2100, 2075, 2065 ... 2000; Trucks top 10 after 18
+races reset to 2100 ... 2030, only drivers who declared for the championship (entry list) are eligible. The Duels
+and the All-Star race don't count toward the 26. Rules live in `tools/scoring/rules.json` ("chase").

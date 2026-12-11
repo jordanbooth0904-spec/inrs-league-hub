@@ -1,5 +1,5 @@
 {
- "_doc": "INRS points rules. Finish points by position, stage points for the top 10 at the stage end, an optional fastest-lap bonus, Daytona Duel scale. Penalties are entered by the league and subtracted. The Chase reset is not modeled yet. Penalties come off in full, so a race total can go below 0 (SimRacerHub sometimes displays those races as 0 but still takes the full amount off the season total). A race marked nonPoints scores 0 for everyone (e.g. Cup Dover 2026). Penalties can also be season-level (off the season total, not one race). 2027: no drop weeks (dropWorst 0); 2026 dropped each driver's 2 worst races. Teams (2027, rule book Rev 12.5.26): each driver gets finishing-position points only (no stage or fastest-lap points); a team scores the average of its top 2 finishers; a team with fewer than two drivers in the race scores 0 that week; max 4 drivers per team. Duels count (Duel finishing points), other non-points races do not.",
+ "_doc": "INRS points rules. Finish points by position, stage points for the top 10 at the stage end, an optional fastest-lap bonus, Daytona Duel scale. Penalties are entered by the league and subtracted. The Chase reset is not modeled yet. Penalties come off in full, so a race total can go below 0 (SimRacerHub sometimes displays those races as 0 but still takes the full amount off the season total). A race marked nonPoints scores 0 for everyone (e.g. Cup Dover 2026). Penalties can also be season-level (off the season total, not one race). 2027: no drop weeks (dropWorst 0); 2026 dropped each driver's 2 worst races. Teams (2027, rule book Rev 12.5.26): each driver gets finishing-position points only (no stage or fastest-lap points); a team scores the average of its top 2 finishers; a team with fewer than two drivers in the race scores 0 that week; max 4 drivers per team. Duels count (Duel finishing points), other non-points races do not. Chase (rule book Rev 12.5.26): after the regular season (Cup 26 points races, Trucks 18; Duels and non-points races do not count toward the 26/18) the top drivers (Cup 16, Trucks 10) are reset to the \"reset\" totals in seed order and add only Chase-race points from then on; Chase drivers rank ahead of everyone else. Trucks: only drivers who declared for the championship are eligible.",
  "cup": {
   "finish": [
    55,
@@ -74,6 +74,28 @@
    "maxDrivers": 4,
    "combine": "average",
    "points": "finish only (no stage, no fastest lap)"
+  },
+  "chase": {
+   "regular": 26,
+   "reset": [
+    2100,
+    2075,
+    2065,
+    2060,
+    2055,
+    2050,
+    2045,
+    2040,
+    2035,
+    2030,
+    2025,
+    2020,
+    2015,
+    2010,
+    2005,
+    2000
+   ],
+   "declaredOnly": false
   }
  },
  "trucks": {
@@ -139,6 +161,22 @@
    "maxDrivers": 4,
    "combine": "average",
    "points": "finish only (no stage, no fastest lap)"
+  },
+  "chase": {
+   "regular": 18,
+   "reset": [
+    2100,
+    2075,
+    2065,
+    2060,
+    2055,
+    2050,
+    2045,
+    2040,
+    2035,
+    2030
+   ],
+   "declaredOnly": true
   }
  }
 }

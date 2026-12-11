@@ -4,7 +4,7 @@
   python3 tools/scoring/standings.py data.json cup [--write] [--drop N] [--check]
 
 Rows carry the same fields the site already reads from SimRacerHub. --check compares against the rows currently in
-the file (drivers outside the Chase reset, since the reset isn't modeled yet). --write replaces them.
+the file (drivers outside the Chase reset). --write replaces them. From 2027 the Chase reset is applied (rules.json "chase").
 Penalties: race penalties are already in each result's 'pen'; season-level penalties come from data['seasonPenalties']
 ({driverId: points <= 0}). Teams are left to the manual team standings.
 """
@@ -12,8 +12,58 @@ import json, sys, os, argparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import points
 
+def is_points_race(r):
+    return 'duel' not in (r.get('name') or '').lower() and not r.get('nonPoints') and not r.get('exhibition')
+
+
+def chase_plan(D, series):
+    """Regular-season finale and Chase start from the schedule: the Nth and (N+1)th points races (Duels and
+    non-points races don't count toward N)."""
+    C = points.RULES[series].get('chase')
+    if not C:
+        return None
+    pr = [r for r in sorted(D['races'], key=lambda r: r['round']) if is_points_race(r)]
+    if len(pr) <= C['regular']:
+        return None
+    return {'size': len(C['reset']), 'reset': C['reset'], 'finale': pr[C['regular'] - 1]['round'], 'start': pr[C['regular']]['round'],
+            'declaredOnly': C.get('declaredOnly')}
+
+
 def build(D, series, drop=None):
-    races = [r for r in sorted(D['races'], key=lambda r: r['round']) if r['status'] == 'complete' and r.get('results')]
+    """Season standings. With a Chase in the rules (2027 on): through the regular-season finale it's the normal table
+    with the cut line marked; once the finale is scored, the top drivers are reset (seed order) and only add Chase-race
+    points, and they rank ahead of everyone else. Returns (rows, afterRound, chase info or None)."""
+    plan = None if drop else chase_plan(D, series)  # re-scoring 2026 (drop rule) never models the Chase
+    rows, after = _build(D, series, drop)
+    if not plan:
+        return rows, after, None
+    info = {'line': plan['size'], 'finale': plan['finale'], 'start': plan['start'], 'reset': False}
+    fin = next((r for r in D['races'] if r['round'] == plan['finale']), None)
+    if not fin or fin['status'] != 'complete' or not fin.get('results'):
+        return rows, after, info
+    reg, _ = _build(D, series, drop, upto=plan['finale'])
+    decl = {d['id'] for d in D['drivers'] if d.get('champ')}
+    elig = [o for o in reg if not plan['declaredOnly'] or not decl or o['driverId'] in decl]
+    seeds = {o['driverId']: i for i, o in enumerate(elig[:plan['size']])}
+    chase_pts = {}
+    for r in D['races']:
+        if r['round'] > plan['finale'] and r['status'] == 'complete' and r.get('results') and is_points_race(r):
+            for x in r['results']:
+                chase_pts[x['driverId']] = chase_pts.get(x['driverId'], 0) + (x.get('pts') or 0)
+    for o in rows:
+        if o['driverId'] in seeds:
+            o['seed'] = seeds[o['driverId']] + 1
+            o['regPts'] = next(q['pts'] for q in reg if q['driverId'] == o['driverId'])
+            o['pts'] = plan['reset'][seeds[o['driverId']]] + chase_pts.get(o['driverId'], 0)
+    rows.sort(key=lambda o: (0 if 'seed' in o else 1, -o['pts'], -o['wins'], -o['t5']))
+    for i, o in enumerate(rows):
+        o['pos'] = i + 1; o['behLead'] = rows[0]['pts'] - o['pts']; o['behNext'] = (rows[i - 1]['pts'] - o['pts']) if i else 0
+    info['reset'] = True
+    return rows, after, info
+
+
+def _build(D, series, drop=None, upto=None):
+    races = [r for r in sorted(D['races'], key=lambda r: r['round']) if r['status'] == 'complete' and r.get('results') and (upto is None or r['round'] <= upto)]
     scored = []
     for r in races:
         duel = 'duel' in (r.get('name') or '').lower()
@@ -42,7 +92,7 @@ if __name__ == '__main__':
     ap = argparse.ArgumentParser(); ap.add_argument('data'); ap.add_argument('series')
     ap.add_argument('--write', action='store_true'); ap.add_argument('--check', action='store_true'); ap.add_argument('--drop', type=int)
     a = ap.parse_args(); D = json.load(open(a.data))
-    rows, after = build(D, a.series, a.drop)
+    rows, after, chase = build(D, a.series, a.drop)
     if a.check:
         cut = D['official'].get('chaseCutoff') or 0
         old = {o['driverId']: o for o in D['official']['rows'] if o['pos'] > cut}
@@ -52,4 +102,8 @@ if __name__ == '__main__':
         for x in diff[:20]: print('  ', x)
     if a.write:
         D['official']['rows'] = rows; D['official']['afterRound'] = after; D['official']['source'] = 'INRS points engine'
+        D['official'].pop('chaseCutoff', None); D['official'].pop('chaseLine', None)
+        if chase:  # chaseLine: the cut line during the regular season; chaseCutoff: set once the reset is applied
+            D['official']['chaseLine'] = chase['line']; D['official']['chaseFinale'] = chase['finale']
+            if chase['reset']: D['official']['chaseCutoff'] = chase['line']
         json.dump(D, open(a.data, 'w'), separators=(',', ':')); print('standings written:', len(rows), 'drivers')

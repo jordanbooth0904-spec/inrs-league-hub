@@ -516,7 +516,9 @@ function th(c,st,which){const on=st.key===c.k;const arrow=on?(st.dir==="asc"?" �
   return'<th class="'+(c.n?"n ":"")+'sortable"'+(on?' aria-sort="'+(st.dir==="asc"?"ascending":"descending")+'"':"")+'><button class="sortbtn'+(on?" on":"")+'" data-act="sort" data-arg="'+which+":"+c.k+'" title="Sort by '+esc(c.t)+'">'+esc(c.l)+'<span class="arr">'+arrow+"</span></button></th>";}
 const cell=(c,s)=>'<td class="'+(c.n?"n":"")+(c.cls?" "+c.cls(s):"")+'">'+c.r(s)+"</td>";
 
-function officialStandings(c){const o=c.off,cut=num(o.chaseCutoff,0),st=SORT.std;
+function officialStandings(c){const o=c.off,line=num(o.chaseCutoff,0)||num(o.chaseLine,0),cut=line,pre=!num(o.chaseCutoff,0)&&!!line,st=SORT.std,inrs=/inrs/i.test(o.source||"");
+  const fin=pre&&num(o.chaseFinale,0),left=fin?sortedRaces().filter(r=>!r.exhibition&&!r.duel&&num(r.round,0)<=fin&&r.status!=="complete").length:0,
+    bub=pre?c.standings.filter(s=>s.off).sort((a,b)=>a.off.pos-b.off.pos):[],inP=bub[line-1],outP=bub[line];
   const R=s=>s.off;
   const cols=[
     {k:"pos",l:"Pos",t:"position",d:"asc",v:s=>R(s).pos,r:s=>posBadge(R(s).pos)},
@@ -539,12 +541,12 @@ function officialStandings(c){const o=c.off,cut=num(o.chaseCutoff,0),st=SORT.std
   S.stdCols=cols;
   const rows=sortRows(c.standings.filter(R),cols,st),showCut=cut&&st.key==="pos"&&st.dir==="asc";
   const n=cols.length+1;
-  return'<section><div class="sechead"><div class="lt">Championship standings</div><span class="hint">Official SimRacerHub points after Round '+esc(o.afterRound)+(o.asOf?" · updated "+esc(fmtShort(o.asOf+"T12:00:00")):"")+"</span></div>"+hubBar()+
+  return'<section><div class="sechead"><div class="lt">Championship standings</div><span class="hint">'+(inrs?"Official INRS points":"Official SimRacerHub points")+' after Round '+esc(o.afterRound)+(o.asOf?" · updated "+esc(fmtShort(o.asOf+"T12:00:00")):"")+"</span></div>"+hubBar()+
     '<div class="row" style="margin-bottom:8px"><span class="hint">Tap a column heading to sort. Tap again to reverse.</span>'+(st.key!=="pos"||st.dir!=="asc"?'<button class="btn sm ghost" data-act="sortreset" data-arg="std">Reset to points order</button>':"")+"</div>"+
     '<div class="panel" style="padding:6px 8px"><div class="scroll"><table class="tbl"><thead><tr>'+cols.slice(0,cols.length-1).map(cc=>th(cc,st,"std")).join("")+"<th>Last 5</th>"+th(cols[cols.length-1],st,"std")+"</tr></thead><tbody>"+
-    rows.map(s=>(showCut&&R(s).pos===cut+1?'<tr><td colspan="'+n+'" style="padding:4px 8px;border-bottom:2px solid var(--accent);font:700 11px var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--accent)">Chase cutoff · top '+cut+"</td></tr>":"")+
+    rows.map(s=>(showCut&&R(s).pos===cut+1?'<tr><td colspan="'+n+'" style="padding:4px 8px;border-bottom:2px solid var(--accent);font:700 11px var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--accent)">'+(pre?"Chase cut line · top "+cut+" make the Chase"+(inP&&outP?" · "+esc(inP.driver.name)+" is +"+fmtN(num(inP.off.pts,0)-num(outP.off.pts,0))+" on "+esc(outP.driver.name):"")+(left?" · "+plural(left,"race")+" left in the regular season":""):"Chase cutoff · top "+cut)+"</td></tr>":"")+
       "<tr>"+cols.slice(0,cols.length-1).map(cc=>cell(cc,s)).join("")+"<td>"+last5(s)+"</td>"+cell(cols[cols.length-1],s)+"</tr>").join("")+
-    '</tbody></table></div></div><p class="hint">Points include stage points, bonuses, penalties, drop races and the Chase reset, exactly as SimRacerHub scores them. The Daytona Duels and the Clash do not count toward any stats.</p></section>';}
+    '</tbody></table></div></div><p class="hint">'+(inrs?"Points include stage points, the fastest-lap bonus, Duel points and penalties"+(line?". After the regular season the top "+line+" are reset for the Chase (2100 for the leader down to "+(line===16?"2000":"2030")+") and add only Chase-race points":"")+". The Duels and non-points races don\'t count toward stats.":"Points include stage points, bonuses, penalties, drop races and the Chase reset, exactly as SimRacerHub scores them. The Daytona Duels and the Clash do not count toward any stats.")+'</p></section>';}
 
 const stdDrivers=()=>{const c=S.calc;if(c.off)return officialStandings(c);const base=c.standings.filter(s=>s.starts>0);
   if(!base.length)return'<div class="lt">Championship standings</div>'+hubBar()+empty("No races run yet","Standings appear after the first results are posted.");
