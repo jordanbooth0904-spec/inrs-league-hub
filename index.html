@@ -367,7 +367,7 @@ S.drivers=ovDrivers(i.key,a.drivers||[]);S.races=ovRaces(i.key,a.races||[]);S.pe
   S.history=(ih||[]).filter(h=>+h[0]<+i.year);S.settingsRaw=Object.assign({},M.settingsRaw||{},a.settings||{},S.static?lk:{});}
 /* The address bar mirrors the page: #view, #view/season, or #view/season/item for a driver, career, Wrapped card or track.
    Every move to a new page adds a browser history entry, so Back and Forward work and pages can be shared as links. */
-const VIEWS=v=>TABS.some(t=>t[0]===v)||["compare","career","bets","board","wrapped","legacy","awards","provisional","steward","siteadmin","apply","applications"].includes(v);
+const VIEWS=v=>TABS.some(t=>t[0]===v)||["compare","career","bets","board","wrapped","legacy","awards","provisional","steward","siteadmin","apply","applications","purses","protest","protests"].includes(v);
 function hashFor(){const sub=S.view==="drivers"?S.driverSel:S.view==="career"?S.careerId:S.view==="wrapped"?S.wrapId:S.view==="tracks"?S.trackSel:null;
   return"#"+S.view+(sub?"/"+S.sel+"/"+encodeURIComponent(sub):isMain()?"":"/"+S.sel);}
 function setHash(replace){if(S.routing)return;try{const h=hashFor();if(h===location.hash)return;if(replace||!location.hash)history.replaceState(null,"",h);else history.pushState(null,"",h);}catch(e){}}
@@ -577,12 +577,19 @@ function pointsSummary(){const P=settings().points,t=P.table;let lastI=t.length-
 function resultsTable(r){const maxLed=Math.max(0,...r.results.map(x=>int(x.lapsLed)||0));const hasStage=r.results.some(x=>num(x.stage,0)),hasRating=r.results.some(x=>x.rating!=null);
   const pen=S.penalties.filter(p=>p.raceId===r.id);
   return'<div class="scroll"><table class="tbl"><thead><tr><th>Fin</th><th>Driver</th><th class="n">Start</th><th class="n">Led</th><th class="n">Laps</th><th class="n">Inc</th><th>Status</th>'+(hasStage?'<th class="n">Stage</th>':"")+(hasRating?'<th class="n">Rating</th>':"")+'<th class="n">Pts</th></tr></thead><tbody>'+
-    [...r.results].sort((a,b)=>a.fin-b.fin).map(x=>"<tr><td>"+posBadge(int(x.fin))+"</td><td>"+(x.car&&drv(x.driverId)&&String(drv(x.driverId).number)!==String(x.car)?'<span class="carno">#'+esc(x.car)+"</span> "+'<button class="dl" data-act="driver" data-arg="'+esc(x.driverId)+'">'+esc(drv(x.driverId).name)+"</button>":dlink(x.driverId))+'</td><td class="n">'+esc(x.start??"–")+'</td><td class="n">'+esc(int(x.lapsLed)||0)+'</td><td class="n">'+esc(x.lapsComp??"–")+'</td><td class="n">'+esc(int(x.inc)||0)+'x</td><td class="'+(isDnf(x.status)?"muted":"")+'">'+esc(x.status||"Running")+"</td>"+
+    [...r.results].sort((a,b)=>a.fin-b.fin).map(x=>"<tr><td>"+posBadge(int(x.fin))+"</td><td>"+(x.car&&drv(x.driverId)&&String(drv(x.driverId).number)!==String(x.car)?'<span class="carno">#'+esc(x.car)+"</span> "+'<button class="dl" data-act="driver" data-arg="'+esc(x.driverId)+'">'+esc(drv(x.driverId).name)+"</button>":dlink(x.driverId))+(x.sub&&x.sub.name?' <span class="muted small">driven by '+esc(x.sub.name)+"</span>":"")+'</td><td class="n">'+esc(x.start??"–")+'</td><td class="n">'+esc(int(x.lapsLed)||0)+'</td><td class="n">'+esc(x.lapsComp??"–")+'</td><td class="n">'+esc(int(x.inc)||0)+'x</td><td class="'+(isDnf(x.status)?"muted":"")+'">'+esc(x.status||"Running")+"</td>"+
       (hasStage?'<td class="n">'+(num(x.stage,0)||"")+"</td>":"")+(hasRating?'<td class="n">'+(x.rating!=null?Number(x.rating).toFixed(1):"–")+"</td>":"")+'<td class="n"><b>'+(r.exhibition?"–":S.calc.ptsFor(x,maxLed))+"</b>"+(num(x.pen,0)?' <span class="small" style="color:var(--bad)">('+num(x.pen,0)+")</span>":"")+"</td></tr>").join("")+"</tbody></table></div>"+
     (pen.length?'<p class="hint" style="margin:8px">Penalties: '+pen.map(p=>esc((drv(p.driverId)||{name:"Driver"}).name)+" −"+num(p.points,0)+" ("+esc(p.infraction)+")").join("; ")+"</p>":"");}
 
+/* Subscribable race calendar from the sign-in worker (follows the Admin tab's schedule edits). */
+function calButton(){const ser=selInfo().series;if(!S.static||!(ser==="cup"||ser==="trucks")||!S.calc.next)return"";return'<button class="btn sm" data-act="calopen">Add to calendar</button>';}
+function calPanel(){if(!S.calOpen)return"";const ser=selInfo().series,https=AUTH_URL+"/calendar/"+ser+".ics",web=https.replace(/^https:/,"webcal:"),all=AUTH_URL+"/calendar/all.ics";
+  return'<div class="panel provp" style="margin-bottom:12px"><div class="sechead"><div class="lt">Add the '+esc(serName(ser,selInfo().year))+' schedule to your calendar</div><button class="btn sm ghost" data-act="calopen">Close</button></div>'+
+    '<p class="small" style="margin:0 0 10px">Subscribe once and every race shows up in your calendar. Date or time changes made by the league update on their own.</p>'+
+    '<div class="row" style="gap:8px"><a class="btn sm primary" href="'+esc(web)+'">iPhone / Mac / Outlook</a><a class="btn sm" href="https://calendar.google.com/calendar/r?cid='+encodeURIComponent(web)+'" target="_blank" rel="noopener">Google Calendar</a><button class="btn sm ghost" data-act="calcopy" data-arg="'+esc(https)+'">Copy link</button></div>'+
+    '<p class="hint" style="margin:10px 0 0">Racing in both series? <button class="dl" data-act="calcopy" data-arg="'+esc(all)+'">Copy the link for Cup and Trucks together</button>.</p></div>';}
 V.schedule=()=>{const c=S.calc;if(!c.races.length)return'<div class="lt">'+esc(c.st.season)+" schedule</div>"+hubBar("League page on SimRacerHub")+empty("No races scheduled yet","The league admin adds races from the Admin tab.");
-  return'<section><div class="lt">'+esc(c.st.season)+' schedule</div>'+hubBar("League page on SimRacerHub")+'<div class="list">'+c.races.map(r=>{
+  return'<section><div class="sechead"><div class="lt">'+esc(c.st.season)+' schedule</div>'+calButton()+"</div>"+calPanel()+hubBar("League page on SimRacerHub")+'<div class="list">'+c.races.map(r=>{
     const done=r.status==="complete"&&(r.results||[]).length,isNext=c.next&&c.next.id===r.id,open=S.raceOpen===r.id;
     const w=done?r.results.find(x=>int(x.fin)===1):null,rec=safeUrl(r.recapUrl);
     return'<article class="race'+(isNext?" isnext":"")+'" id="race-'+esc(r.id)+'"><div class="racehead"><div class="rnd"><small>Rnd</small><b>'+esc(r.round??"?")+'</b></div><div style="min-width:0"><div class="racetitle">'+esc(r.track||"Track TBA")+'</div><div class="racesub">'+fmtDate(r.date)+(fmtTime(r.date,r.dateOnly)?" · "+fmtTime(r.date,r.dateOnly):"")+(r.laps?" · "+esc(r.laps)+" laps":"")+((r.stageFixed||r.stageLap)&&!r.exhibition&&!r.duel?" · stage lap "+esc(r.stageFixed||r.stageLap):"")+"</div>"+(r.name?'<div class="small muted">'+esc(r.name)+"</div>":"")+(r.note?'<div class="small" style="color:var(--accent)">'+esc(r.note)+"</div>":"")+
@@ -631,7 +638,7 @@ function penTable(list){const rr=id=>S.races.find(r=>r.id===id);
   return'<div class="scroll"><table class="tbl"><thead><tr><th>Race</th><th>Driver</th><th>Infraction</th><th>Decision</th><th class="n">Pts</th></tr></thead><tbody>'+
     list.map(p=>{const r=rr(p.raceId);return"<tr><td>"+(r?esc("Rd "+(r.round??"?")+" · "+(r.track||"")):'<span class="muted">—</span>')+"</td><td>"+dlink(p.driverId)+'</td><td class="wrapcell">'+esc(p.infraction)+'</td><td class="wrapcell">'+esc(p.decision||"")+'</td><td class="n">'+(num(p.points,0)?"−"+num(p.points,0):"0")+"</td></tr>";}).join("")+"</tbody></table></div>";}
 function penSorted(){const rd=id=>{const r=S.races.find(x=>x.id===id);return r?num(r.round,0):0};return[...S.penalties].sort((a,b)=>rd(b.raceId)-rd(a.raceId)||String(b.created||"").localeCompare(String(a.created||"")));}
-V.penalties=()=>{const y27=+selInfo().year>=2027,rep=y27?stwPublic():"",stw=authOn()&&y27?'<button class="btn sm" data-act="steward">Steward tools</button>':"";
+V.penalties=()=>{const y27=+selInfo().year>=2027,rep=y27?stwPublic():"",stw=authOn()&&y27?(S.static?'<button class="btn sm primary" data-act="protest">File a protest or appeal</button>':"")+'<button class="btn sm" data-act="steward">Steward tools</button>':"";
   return'<section class="stack"><div class="sechead"><div class="lt">Penalties &amp; incidents</div>'+stw+"</div>"+rep+(S.penalties.length?'<div class="panel" style="padding:6px 8px">'+(rep?'<div class="lt" style="margin:8px">Official penalties</div>':"")+penTable(penSorted())+"</div>":rep?"":empty("Clean sheet so far","No steward decisions have been posted."))+"</section>";};
 
 /* ---------- rules: the league rule book (data/rules.json, built by tools/rules/build_rules.py) ---------- */
@@ -1102,16 +1109,17 @@ setInterval(pollProv,60000);setTimeout(()=>pollProv(true),2500);
 /* The provisional race for the next unscored race on the schedule: same track, run on that race night. */
 function provRace(){const c=S.calc,r=c&&c.next,L=(S.prov||{})[selInfo().series];if(!r||!L||!L.length||!r.date)return null;const t=new Date(r.date).getTime();
   let p=L.filter(x=>trackOf(x.track).key===trackOf(r.track).key&&x.at>t-4*3600e3&&x.at<t+8*3600e3&&x.results.length).sort((a,b)=>b.updated-a.updated)[0];if(!p)return null;
-  const byCust={};S.drivers.forEach(d=>{if(String(d.custId||""))byCust[String(d.custId)]=d.id;});
+  const byCust={},subOf={};S.drivers.forEach(d=>{if(String(d.custId||""))byCust[String(d.custId)]=d.id;});
+  Object.entries(subsFor(selInfo().key)[r.id]||{}).forEach(([orig,v])=>{if(v.custId){byCust[v.custId]=orig;subOf[v.custId]=v.name;}});
   const duel=!!r.duel,sdx=((((S.stw||{})[selInfo().key])||{}).races||{})[r.id],force=(sdx&&sdx.stageLap)||r.stageFixed||0,ft=force&&p.tops[force];
   if(ft){p=Object.assign({},p,{stage:ft,stageLap:force});}const stg=new Map(p.stage.map((cu,i)=>[cu,i+1]));
   const rows=p.results.filter(x=>x.fin).sort((a,b)=>a.fin-b.fin).map(x=>{const id=byCust[String(x.cust)]||(drv(slugId(x.name))?slugId(x.name):null),sp=duel?0:stg.get(x.cust)||0;
     const fin=duel?(PROV_RULES.duel[x.fin-1]||0):(PROV_RULES.finish[x.fin-1]||1),stage=sp?PROV_RULES.stage[sp-1]||0:0,bonus=!duel&&p.fastest&&x.cust===p.fastest?PROV_RULES.fastest:0;
-    return Object.assign({},x,{driverId:id,stagePos:sp,ptsFin:fin,ptsStage:stage,ptsBonus:bonus,pts:fin+stage+bonus});});
+    return Object.assign({},x,{driverId:id,subName:subOf[String(x.cust)]||"",stagePos:sp,ptsFin:fin,ptsStage:stage,ptsBonus:bonus,pts:fin+stage+bonus});});
   if(+selInfo().year>=2027){const st=(S.stw||{})[selInfo().key];if(!st||!st.loaded)setTimeout(()=>stwLoad(),0);const sd=st&&st.races[r.id];
     if(sd)rows.forEach(x=>{const pen=sd.inc.filter(i=>i.driverId===x.driverId&&i.appeal!=="overturned").reduce((a,i)=>a+i.pts,0)+sd.pen.filter(q=>q.driverId===x.driverId).reduce((a,q)=>a+q.pts,0);if(pen){x.ptsPen=pen;x.pts-=pen;}});}
   return{race:r,p,rows,duel};}
-function provName(x){return x.driverId?dlink(x.driverId):esc(x.name||"Unknown driver");}
+function provName(x){return(x.driverId?dlink(x.driverId):esc(x.name||"Unknown driver"))+(x.subName?' <span class="muted small">driven by '+esc(x.subName)+"</span>":"");}
 function provStandings(pr){const c=S.calc,base=c.standings.filter(s=>s.starts>0||s.off),M=new Map(pr.rows.filter(x=>x.driverId).map(x=>[x.driverId,x]));
   const rows=base.map(s=>{const x=M.get(s.driver.id);return{id:s.driver.id,name:s.driver.name,was:c.rank[s.driver.id]||null,before:s.total,add:x?x.pts:0,ran:!!x};});
   pr.rows.filter(x=>x.driverId&&!base.some(s=>s.driver.id===x.driverId)).forEach(x=>rows.push({id:x.driverId,name:"",was:null,before:0,add:x.pts,ran:true}));
@@ -1962,11 +1970,11 @@ function cleanStw(x){if(!x||typeof x!=="object")return null;const T=(v,n)=>v==nu
     inc:rec(x.inc,v=>({lap:N(v.lap),driverId:T(v.driverId,80),name:T(v.name,80),kind:STW_KINDS.some(k=>k[0]===v.kind)?v.kind:"racing",offense:T(v.offense,80),sanction:T(v.sanction,160),pts:N(v.pts),reason:T(v.reason,1200),appeal:["pending","upheld","overturned"].includes(v.appeal)?v.appeal:"",with:T(v.with,40),at:N(v.at)})).sort((a,b)=>a.lap-b.lap||a.at-b.at),
     pen:rec(x.pen,v=>({driverId:T(v.driverId,80),pts:N(v.pts),sanction:T(v.sanction,160),reason:T(v.reason,600),src:T(v.src,30),at:N(v.at)})).sort((a,b)=>a.at-b.at)};}
 /* Load this season's decisions: everything for a steward, published reports only for everyone else. */
-async function stwLoad(force){const st=stwStore(),u=liveDb(),want=S.view==="penalties"||S.view==="steward";if(!u||st.loading||S.selLoading||!S.races.length||(isMain()?false:!S.arch[stwSeason()])||(st.loaded&&!force&&(st.full||st.steward||!want)))return;st.loading=true;const m=me();
+async function stwLoad(force){const st=stwStore(),u=liveDb(),want=S.view==="penalties"||S.view==="steward"||S.view==="purses";if(!u||st.loading||S.selLoading||!S.races.length||(isMain()?false:!S.arch[stwSeason()])||(st.loaded&&!force&&(st.full||st.steward||!want)))return;st.loading=true;const m=me();
   try{if(m&&m.uid!==STW_OWNER&&!S.stwAdminChecked){S.stwAdminChecked=true;const t=await idToken();if(t){const r=await fetch(u+"/stewards/admins/"+encodeURIComponent(m.uid)+".json?auth="+encodeURIComponent(t),{cache:"no-store"});if(r.ok&&(await r.json())===true)(S.stwAdmin=S.stwAdmin||{})[m.uid]=true;}}
     if(isStewardMe()){const t=await idToken(),r=await fetch(u+"/stewards/"+stwSeason()+".json?auth="+encodeURIComponent(t),{cache:"no-store"});
       if(r.ok){const j=await r.json()||{};st.races={};Object.entries(j).forEach(([k,v])=>{const c=cleanStw(v);if(c)st.races[k]=c;});st.steward=true;}}
-    else{const full=S.view==="penalties"||S.view==="steward",pr=provRace();if(!full&&!pr){st.loading=false;return;}
+    else{const full=S.view==="penalties"||S.view==="steward"||S.view==="purses",pr=provRace();if(!full&&!pr){st.loading=false;return;}
       const ids=full?S.races.filter(r=>r.status==="complete"||(pr&&pr.race.id===r.id)).map(r=>r.id):[pr.race.id];st.races={};st.full=full;
       await Promise.all(ids.map(async id=>{try{const r=await fetch(u+"/stewards/"+stwSeason()+"/"+id+".json",{cache:"no-store"});if(r.ok){const c=cleanStw(await r.json());if(c&&c.published)st.races[id]=c;}}catch(e){}}));}
     st.loaded=true;st.err=false;}catch(e){st.loaded=true;st.err=true;}finally{st.loading=false;}render();}
@@ -2110,6 +2118,13 @@ function cleanSite(j){const o={settings:{},overrides:{}};if(!j||typeof j!=="obje
       if(v.date&&!isNaN(new Date(v.date)))r.date=T(v.date,40);["track","name","note"].forEach(k=>{if(v[k]!=null)r[k]=T(v[k],120);});
       ["laps","stageLap","round"].forEach(k=>{if(v[k]!=null&&isFinite(+v[k]))r[k]=+v[k];});["nonPoints","removed","added"].forEach(k=>{if(v[k]===true)r[k]=true;});o.overrides[season][id]=r;});});
   o.appForm=cleanAppForm(j.appForm);
+  /* Substitutes (rule book): /site/subs/<season>/<raceId>/<originalDriverId> = {name, custId} of who drove;
+     /site/subFees/<season>/<subKey> = {paid:true} for the $20 fee per different substitute. */
+  o.subs={};o.subFees={};const SB=j.subs&&typeof j.subs==="object"?j.subs:{},SF=j.subFees&&typeof j.subFees==="object"?j.subFees:{};
+  Object.entries(SB).forEach(([season,races])=>{if(!/^(cup|trucks|xfinity)-20\d\d$/.test(season)||!races||typeof races!=="object")return;o.subs[season]={};
+    Object.entries(races).forEach(([rid,m])=>{if(!/^[\w-]{1,12}$/.test(rid)||!m||typeof m!=="object")return;o.subs[season][rid]={};
+      Object.entries(m).forEach(([orig,v])=>{if(!/^[a-z0-9-]{1,60}$/.test(orig)||!v||typeof v!=="object"||!v.name)return;o.subs[season][rid][orig]={name:T(v.name,60),custId:/^\d{1,9}$/.test(String(v.custId||""))?String(v.custId):""};});});});
+  Object.entries(SF).forEach(([season,m])=>{if(!/^(cup|trucks|xfinity)-20\d\d$/.test(season)||!m||typeof m!=="object")return;o.subFees[season]={};Object.entries(m).forEach(([k,v])=>{if(v&&v.paid===true)o.subFees[season][k]=true;});});
   o.entries={};const en=j.entries&&typeof j.entries==="object"?j.entries:{};
   Object.entries(en).forEach(([season,list])=>{if(!/^(cup|trucks|xfinity)-20\d\d$/.test(season)||!list||typeof list!=="object")return;o.entries[season]={};
     Object.entries(list).forEach(([id,v])=>{if(!v||typeof v!=="object"||!/^[a-z0-9-]{1,60}$/.test(id))return;const t=+v.tier;
@@ -2140,6 +2155,11 @@ const champChip=d=>d&&d.champ?'<span class="tier tier4" title="Declared for the 
 function charterStatus(id){const first=sortedRaces().filter(r=>!r.exhibition&&!r.duel).slice(0,10),done=first.filter(r=>r.status==="complete");
   const n=done.filter(r=>(r.results||[]).some(x=>x.driverId===id)).length,left=first.length-done.length;
   return{starts:n,done:done.length,need:Math.max(0,6-n),ok:n>=6,lost:n+left<6};}
+const SUB_LIMIT=4,SUB_FEE=20;
+const subKey=v=>v.custId?"c"+v.custId:"n"+slugId(v.name||"");
+function subsFor(key){return(S.site&&S.site.subs&&S.site.subs[key])||{};}
+/* Who subbed for whom this season: per original driver (races used vs the 4-race limit) and per substitute (fee). */
+function subSummary(key){const B=subsFor(key),by={},subs={};Object.entries(B).forEach(([rid,m])=>Object.entries(m).forEach(([orig,v])=>{(by[orig]=by[orig]||[]).push(rid);const k=subKey(v);(subs[k]=subs[k]||{name:v.name,custId:v.custId,races:[]}).races.push({rid,orig});}));return{by,subs};}
 function siteBanner(){const b=S.site&&S.site.settings.banner;if(!b||!b.text)return"";if(b.until&&new Date(b.until+"T23:59:59")<new Date())return"";const l=safeUrl(b.link);
   return'<div class="notice" style="border-color:var(--accent)">'+esc(b.text)+(l?' <a href="'+esc(l)+'" target="_blank" rel="noopener">More</a>':"")+"</div>";}
 /* America/New_York wall time -> ISO with the right offset (EST or EDT). */
@@ -2163,6 +2183,8 @@ V.siteadmin=()=>{const m=me();
   const inp=(id,v,a)=>'<input id="'+id+'" value="'+esc(v==null?"":v)+'" '+(a||"")+">";
   let h='<section class="stack"><div class="sechead"><div class="lt">League admin</div><div class="row">'+authBar()+"</div></div>";
   h+=appAdminPanel();
+  h+='<div class="panel"><div class="sechead"><div class="lt">Protests and appeals</div><button class="btn sm primary" data-act="protests">Review protests and appeals</button></div><p class="hint" style="margin:0">Filed by drivers from the Penalties tab. Each one is also posted to your staff Discord.</p></div>';
+  h+='<div class="panel"><div class="sechead"><div class="lt">Race purses</div><button class="btn sm primary" data-act="purses">Open race purses</button></div><p class="hint" style="margin:0">Payouts per race, held a week for appeals, with forfeits and substitutes skipped automatically. Admins only.</p></div>';
   // announcement + links
   h+='<div class="panel"><div class="lt">Announcement banner</div><p class="hint" style="margin-top:0">Shows at the top of every page until the date you pick. Leave the text empty to turn it off.</p><div class="fgrid">'+
     field("Message",inp("admBanText",ban.text,'placeholder="e.g. Rain delay: tonight\'s race moves to 8:30 PM"'))+field("Link (optional)",inp("admBanLink",ban.link))+field("Show until",inp("admBanUntil",ban.until,'type="date"'))+
@@ -2170,7 +2192,7 @@ V.siteadmin=()=>{const m=me();
   const s0=Object.assign({},(S.M&&S.M.settingsRaw)||{});
   h+='<div class="panel"><div class="lt">Site links</div><div class="fgrid">'+field("Watch live (YouTube)",inp("admLive",st.liveUrl||s0.liveUrl))+field("YouTube channel",inp("admYt",st.youtubeUrl||s0.youtubeUrl))+field("Sponsor (40XLI)",inp("admSp",st.sponsorUrl||s0.sponsorUrl))+
     '</div><div class="row" style="margin-top:10px"><button class="btn sm primary" data-act="admlinks">Save links</button></div></div>';
-  h+=entryAdmin(i);
+  h+=entryAdmin(i);h+=subAdmin(i);
   // schedule
   h+='<div class="panel" style="padding:6px 8px"><div class="sechead" style="margin:8px"><div class="lt">Schedule · '+esc(i.year+" "+serName(i.series,i.year))+'</div><span class="hint">Pick another season at the top of the page</span></div>';
   if(f){const r=races.find(x=>x.id===f.id)||{},p=etParts(f.date||r.date||"");
@@ -2214,8 +2236,32 @@ function entryAdmin(i){const E=(S.site&&S.site.entries&&S.site.entries[i.key])||
         '</td><td><div class="row" style="flex-wrap:nowrap"><button class="btn sm" data-act="entedit" data-arg="'+esc(e.id)+'">Edit</button><button class="btn sm ghost" data-act="entdel" data-arg="'+esc(e.id)+'">Remove</button></div></td></tr>').join("")+"</tbody></table></div>";}
   else h+='<p class="hint" style="margin:8px">No entries yet. Until you add one, the site shows last season\'s drivers for this season.</p>';
   return h+"</div>";}
+function subAdmin(i){const B=subsFor(i.key),{by,subs}=subSummary(i.key),fees=(S.site&&S.site.subFees&&S.site.subFees[i.key])||{},f=S.forms.sub||{};
+  const races=S.races.filter(r=>!r.exhibition||r.duel),E=entriesFor(i.key),drivers=(E?Object.keys(E).map(id=>({id,name:E[id].name||(drv(id)||{}).name||id})):S.drivers.filter(d=>d.active!==false).map(d=>({id:d.id,name:d.name}))).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+  const nm=id=>(drv(id)||{}).name||(E&&E[id]&&E[id].name)||id,rl=rid=>{const r=S.races.find(x=>x.id===rid);return r?"Rd "+(r.round??"?")+" · "+trackOf(r.track).label:rid;};
+  const sel=(id,L,v)=>'<select id="'+id+'">'+L.map(([k,l])=>'<option value="'+esc(k)+'"'+(String(k)===String(v)?" selected":"")+">"+esc(l)+"</option>").join("")+"</select>";
+  const next=races.find(r=>r.status!=="complete")||races[races.length-1]||{};
+  let h='<div class="panel"><div class="sechead"><div class="lt">Substitutes · '+esc(i.year+" "+serName(i.series,i.year))+'</div><span class="hint">Up to '+SUB_LIMIT+" regular-season races per driver · $"+SUB_FEE+" per different substitute</span></div>"+
+    '<p class="hint" style="margin-top:0">Record who drove for whom. The original driver gets the points and the attendance credit; the substitute gets no points of their own and can\'t collect race purses. A suspended driver can\'t use a substitute. Add the substitute\'s iRacing ID so race-night results match automatically.</p>'+
+    '<div class="fgrid">'+field("Race",sel("subRace",races.map(r=>[r.id,"Rd "+(r.round??"?")+" · "+trackOf(r.track).label+(r.status==="complete"?" (run)":"")]),f.race||next.id))+field("Driving for",sel("subOrig",[["","Choose the regular driver"]].concat(drivers.map(d=>[d.id,d.name])),f.orig||""))+
+    field("Substitute's name",'<input id="subName" value="'+esc(f.name||"")+'" placeholder="Name as on iRacing">')+field("Substitute's iRacing ID",'<input id="subCust" inputmode="numeric" value="'+esc(f.custId||"")+'">')+"</div>"+
+    '<div class="row" style="margin-top:10px"><button class="btn sm primary" data-act="subsave">Add substitute</button></div>';
+  const rows=Object.entries(B).flatMap(([rid,m])=>Object.entries(m).map(([orig,v])=>({rid,orig,v}))).sort((a,b)=>{const ra=S.races.find(x=>x.id===a.rid),rb=S.races.find(x=>x.id===b.rid);return num(ra&&ra.round,0)-num(rb&&rb.round,0);});
+  if(rows.length){h+='<div class="scroll" style="margin-top:12px"><table class="tbl"><thead><tr><th>Race</th><th>Driving for</th><th>Substitute</th><th class="n">Used</th><th></th></tr></thead><tbody>'+
+      rows.map(x=>{const n=by[x.orig].length;return"<tr><td>"+esc(rl(x.rid))+"</td><td>"+esc(nm(x.orig))+"</td><td>"+esc(x.v.name)+(x.v.custId?' <span class="muted small">#'+esc(x.v.custId)+"</span>":' <span class="small" style="color:var(--bad)">no iRacing ID</span>')+'</td><td class="n"'+(n>SUB_LIMIT?' style="color:var(--bad)"':"")+">"+n+" of "+SUB_LIMIT+'</td><td><button class="btn sm ghost" data-act="subdel" data-arg="'+esc(x.rid+"|"+x.orig)+'">Remove</button></td></tr>';}).join("")+"</tbody></table></div>";
+    const over=Object.entries(by).filter(([,L])=>L.length>SUB_LIMIT);if(over.length)h+='<div class="notice" style="margin-top:8px">Over the '+SUB_LIMIT+"-race limit: "+over.map(([o,L])=>esc(nm(o))+" ("+L.length+")").join(", ")+"</div>";
+    const SL=Object.entries(subs),owed=SL.filter(([k])=>!fees[k]).length;
+    h+='<div class="lt" style="margin-top:14px">Substitute fees · $'+SUB_FEE+' each</div><p class="hint" style="margin-top:0">'+SL.length+" different substitute"+(SL.length===1?"":"s")+" · $"+(SL.length-owed)*SUB_FEE+" paid · $"+owed*SUB_FEE+' owed. These fees go toward race purses.</p><div class="list">'+
+      SL.map(([k,v])=>'<div class="adminrow"><div class="t"><b>'+esc(v.name)+'</b><div class="small muted">'+v.races.map(x=>esc(rl(x.rid))+" for "+esc(nm(x.orig))).join("; ")+'</div></div><label class="row small" style="gap:6px"><input type="checkbox" data-act="subfee" data-arg="'+esc(k)+'" style="width:auto"'+(fees[k]?" checked":"")+"> Paid</label></div>").join("")+"</div>";}
+  return h+"</div>";}
 const val=id=>{const e=document.getElementById(id);return e?String(e.value||"").trim():"";};
 const ADM_ACT={
+  async subsave(){const k=selInfo().key,rid=val("subRace"),orig=val("subOrig"),name=val("subName"),cu=val("subCust");if(!rid||!orig||!name)return toast("Choose the race and driver, and enter the substitute's name.",true);
+    if(cu&&!/^\d{1,9}$/.test(cu))return toast("The iRacing ID is a number.",true);const {by}=subSummary(k);const n=(by[orig]||[]).filter(x=>x!==rid).length+1;
+    if(n>SUB_LIMIT&&!confirm("That would be "+n+" races with a substitute for this driver (the limit is "+SUB_LIMIT+"). Add it anyway?"))return;
+    S.forms.sub={race:rid};if(await sitePut("site/subs/"+k+"/"+rid+"/"+orig,{name,custId:cu||null,at:Date.now(),by:me().uid},"Substitute added."))S.forms.sub={race:rid};draw();},
+  async subdel(a){const[rid,orig]=String(a).split("|");if(!confirm("Remove this substitute?"))return;await sitePut("site/subs/"+selInfo().key+"/"+rid+"/"+orig,null,"Substitute removed.");},
+  async subfee(k,el){const on=el?el.checked:true;await sitePut("site/subFees/"+selInfo().key+"/"+k,on?{paid:true,at:Date.now()}:null,on?"Marked paid.":"Marked unpaid.");},
   entedit(id){const E=(S.site&&S.site.entries&&S.site.entries[selInfo().key])||{};S.forms.ent=Object.assign({id},E[id]||{});draw();},
   entcancel(){S.forms.ent=null;draw();},
   async entsave(){const k=selInfo().key,E=(S.site&&S.site.entries&&S.site.entries[k])||{};let id=val("entDrv");const nm=val("entName"),num=val("entNum").replace(/^#/,"");
@@ -2402,6 +2448,118 @@ const APP_ACT={
     if(await sitePut("site/appForm",{discord:E.discord||"",form:E.form||"2027",open:!!E.open,closes:E.closes||"",title:E.title.trim()||APP_DEFAULT.title,intro:E.intro.trim(),questions:E.questions.map(q=>({id:q.id,label:q.label.trim(),type:q.type,options:q.type==="choice"?q.options:[],required:!!q.required,help:q.help||""}))},"Form saved."))S.forms.appf=null;draw();},
   async appftoggle(){const f=appForm();await sitePut("site/appForm",Object.assign({},f,{open:!f.open}),f.open?"Applications closed.":"Applications open.");}};
 
+/* ---------- race purses (admins only) ----------
+   Rule book: purses are paid one week after the race (review and appeals); money tied to an unresolved appeal is held;
+   a driver whose unclaimed incident brings their race to 2+ at-fault incidents forfeits that race's purse, and the money
+   goes to the next eligible driver in the payout order (substitutes and other ineligible drivers are skipped).
+   Stored at /purse/<season> (admins only): {pay:[amounts by eligible finishing order], races:{<rid>:{pay:[...],note}},
+   paid:{<rid>:{<driverId>:true}}}. */
+const PURSE_HOLD_DAYS=7;
+async function purseLoad(force){const k=selInfo().key;if(!force&&S.purse&&S.purse.key===k)return;S.purse={key:k,loading:true};const v=await appGet("purse/"+k);
+  S.purse={key:k,data:v&&typeof v==="object"?v:{},err:v===undefined};draw();}
+const purseNums=x=>(Array.isArray(x)?x:Object.values(x||{})).map(v=>Math.max(0,Math.round(num(v,0)*100)/100)).slice(0,60);
+const money=v=>"$"+(Math.round(v*100)%100?v.toFixed(2):fmtN(Math.round(v)));
+/* One race's payout: the purse amounts go to eligible finishers in finishing order. */
+function pursePlan(r,P,E){const pay=purseNums(((P.races||{})[r.id]||{}).pay).length?purseNums(P.races[r.id].pay):purseNums(P.pay),R=(E&&E.byRace[r.id])||{};
+  const sd=stwStore().races[r.id],appeal=!!(sd&&sd.inc.some(i=>i.appeal==="pending")),due=new Date(new Date(r.date).getTime()+PURSE_HOLD_DAYS*864e5);
+  const paid=((P.paid||{})[r.id])||{},rows=[],skipped=[];let k=0;
+  [...(r.results||[])].sort((a,b)=>int(a.fin)-int(b.fin)).forEach(x=>{const why=x.sub&&x.sub.name?"substitute ("+x.sub.name+") can't collect":R[x.driverId]&&R[x.driverId].forfeit?"forfeited (2+ at-fault incidents incl. an unclaimed one)":"";
+    if(why){if(k<pay.length)skipped.push({x,why});return;}if(k<pay.length){rows.push({x,amt:pay[k],paid:!!paid[x.driverId]});k++;}});
+  const total=rows.reduce((a,b)=>a+b.amt,0),owed=rows.filter(q=>!q.paid).reduce((a,b)=>a+b.amt,0);
+  return{pay,rows,skipped,appeal,due,ready:!appeal&&Date.now()>=due.getTime(),total,owed,note:((P.races||{})[r.id]||{}).note||""};}
+V.purses=()=>{const m=me(),back='<div><button class="btn sm ghost" data-act="siteadmin">← Admin</button></div>';
+  if(!m||!isSiteAdminMe())return'<section class="stack">'+back+empty("Admins only","Sign in with an admin account to see race purses.")+"</section>";
+  if(!S.purse||S.purse.key!==selInfo().key){purseLoad();return'<section class="stack">'+back+loading()+"</section>";}if(S.purse.loading)return'<section class="stack">'+back+loading()+"</section>";
+  const st=stwStore();if(!st.loaded)stwLoad();const P=S.purse.data||{},E=stwEngine(),i=selInfo(),races=sortedRaces().filter(r=>r.status==="complete"&&(r.results||[]).length&&(!r.exhibition||r.duel)).reverse();
+  const plans=races.map(r=>({r,p:pursePlan(r,P,E)})),owed=plans.reduce((a,x)=>a+x.p.owed,0),paidT=plans.reduce((a,x)=>a+x.p.total-x.p.owed,0),ready=plans.filter(x=>x.p.ready).reduce((a,x)=>a+x.p.owed,0);
+  let h='<section class="stack">'+back+'<div class="sechead"><div class="lt">Race purses · '+esc(i.year+" "+serName(i.series,i.year))+"</div></div>"+
+    (S.purse.err?'<div class="notice">Couldn\'t load purse data. Paste the latest database rules (they add a "purse" section), then refresh.</div>':"")+
+    '<div class="panel"><div class="lt">Default purse</div><p class="hint" style="margin-top:0">Amounts paid by finishing order, 1st first, separated by commas. Ineligible finishers (substitutes, forfeits) are skipped and everyone behind moves up. Purses are paid '+PURSE_HOLD_DAYS+' days after the race; races with an appeal pending are held until it\'s decided. Only admins can see this page.</p>'+
+    '<div class="fgrid">'+field("Default purse ($)",'<input id="purseDef" value="'+esc(purseNums(P.pay).join(", "))+'" placeholder="e.g. 25, 15, 10">')+'</div><div class="row" style="margin-top:10px"><button class="btn sm primary" data-act="pursedef">Save default purse</button></div></div>'+
+    '<div class="row" style="gap:8px"><span class="pill">Paid '+money(paidT)+'</span><span class="pill">Owed '+money(owed)+'</span><span class="pill">Ready to pay now '+money(ready)+"</span></div>";
+  if(!races.length)return h+empty("No races scored yet","Payouts appear here once a race's official results are in.")+"</section>";
+  if(!purseNums(P.pay).length&&!Object.keys(P.races||{}).length)h+='<p class="hint">Set a default purse above to see payouts.</p>';
+  h+='<div class="list">'+plans.map(({r,p},idx)=>{const open=S.purseOpen?S.purseOpen===r.id:idx===0;
+    const status=p.appeal?'<span class="appst appst-reviewing">Held · appeal pending</span>':p.ready?(p.owed?'<span class="appst appst-accepted">Ready to pay</span>':'<span class="appst appst-waitlist">All paid</span>'):'<span class="appst">Held until '+esc(fmtShort(p.due.toISOString()))+"</span>";
+    return'<div class="panel" style="padding:12px 14px"><div class="row" style="justify-content:space-between;align-items:center;cursor:pointer" data-act="purseopen" data-arg="'+esc(r.id)+'"><div><b>Rd '+esc(r.round??"?")+" · "+esc(trackOf(r.track).label)+"</b> "+status+'<div class="small muted">'+fmtShort(r.date)+" · purse "+money(p.total)+(p.owed&&p.owed!==p.total?" · "+money(p.owed)+" unpaid":"")+'</div></div><span class="small muted">'+(open?"▲":"▼")+"</span></div>"+
+      (open?(p.rows.length?'<div class="scroll" style="margin-top:10px"><table class="tbl"><thead><tr><th>Fin</th><th>Driver</th><th class="n">Amount</th><th>Paid</th></tr></thead><tbody>'+
+        p.rows.map(q=>"<tr><td>"+posBadge(int(q.x.fin))+"</td><td>"+dlink(q.x.driverId)+'</td><td class="n">'+money(q.amt)+'</td><td><label class="row small" style="gap:6px"><input type="checkbox" data-act="pursepaid" data-arg="'+esc(r.id+"|"+q.x.driverId)+'" style="width:auto"'+(q.paid?" checked":"")+(p.appeal?" disabled":"")+"> Paid</label></td></tr>").join("")+"</tbody></table></div>":'<p class="hint">No purse set for this race.</p>')+
+        (p.skipped.length?'<p class="hint" style="margin:8px 0 0">Skipped: '+p.skipped.map(q=>"P"+esc(q.x.fin)+" "+esc((drv(q.x.driverId)||{}).name||q.x.driverId)+", "+esc(q.why)).join("; ")+"</p>":"")+
+        '<div class="fgrid" style="margin-top:10px">'+field("This race's purse (optional, e.g. a sponsor prize)",'<input id="purseRace" value="'+esc(purseNums(((P.races||{})[r.id]||{}).pay).join(", "))+'" placeholder="Uses the default">')+field("Note",'<input id="purseNote" value="'+esc(p.note)+'">')+'</div><div class="row" style="margin-top:8px"><button class="btn sm" data-act="purserace" data-arg="'+esc(r.id)+'">Save for this race</button></div>':"")+"</div>";}).join("")+"</div>";
+  return h+"</section>";};
+const PURSE_ACT={
+  purses(){S.view="purses";setHash();draw();window.scrollTo(0,0);},
+  purseopen(id){S.purseOpen=S.purseOpen===id?"__none":id;draw();},
+  async pursedef(){const v=purseNums(val("purseDef").split(",").map(x=>x.trim()).filter(Boolean));if(await authPut("purse/"+selInfo().key+"/pay",v.length?v:null)===null&&v.length)return toast("Couldn't save. Check the database rules.",true);toast("Default purse saved.");purseLoad(true);},
+  async purserace(rid){const v=purseNums(val("purseRace").split(",").map(x=>x.trim()).filter(Boolean)),n=val("purseNote");
+    if(await authPut("purse/"+selInfo().key+"/races/"+rid,v.length||n?{pay:v.length?v:null,note:n||null}:null)===null&&(v.length||n))return toast("Couldn't save.",true);toast("Saved for this race.");purseLoad(true);},
+  async pursepaid(a,el){const[rid,did]=String(a).split("|"),on=el?el.checked:true;if(await authPut("purse/"+selInfo().key+"/paid/"+rid+"/"+did,on?true:null)===null&&on)return toast("Couldn't save.",true);
+    const P=S.purse.data;P.paid=P.paid||{};P.paid[rid]=P.paid[rid]||{};if(on)P.paid[rid][did]=true;else delete P.paid[rid][did];toast(on?"Marked paid.":"Marked unpaid.");draw();}};
+
+/* ---------- protests and appeals (rule book: Protest System and Appeals) ----------
+   A signed-in driver files at #protest: /protests/<season>/<uid>/<id> (create-only; they can read their own, admins read
+   all). Filing closes when practice opens for the next race in that series (the next race's start time on the
+   schedule). Admins review at #protests: /protestReviews/<season>/<uid>/<id> {status, decision} (the filer can read
+   their own decision). The sign-in worker posts each filing and decision to a staff Discord forum thread. */
+const PR_STATUS=[["","Received"],["reviewing","Under review"],["upheld","Upheld"],["denied","Denied"],["closed","Closed"]];
+const prStatus=k=>(PR_STATUS.find(x=>x[0]===(k||""))||PR_STATUS[0])[1];
+/* Deadline for a race: practice opening for the next race on the schedule. */
+function prDeadline(r){const L=sortedRaces(),i=L.findIndex(x=>x.id===r.id),n=L.slice(i+1).find(x=>x.date);return n?new Date(n.date):null;}
+function prOpenRaces(){const now=Date.now();return sortedRaces().filter(r=>r.status==="complete"||(provRace()&&provRace().race.id===r.id)).filter(r=>{const d=prDeadline(r);return!d||d.getTime()>now;});}
+function prClean(v){if(!v||typeof v!=="object")return null;const T=(x,n)=>x==null?"":String(x).slice(0,n);return{type:v.type==="appeal"?"appeal":"protest",race:T(v.race,12),lap:T(v.lap,10),against:T(v.against,80),replay:T(v.replay,400),text:T(v.text,3000),name:T(v.name,60),at:+v.at||0,late:v.late===true};}
+async function prMineLoad(force){const m=me();if(!m)return;const k=selInfo().key;if(!force&&S.prMine&&S.prMine.key===k+m.uid)return;S.prMine={key:k+m.uid,loading:true};
+  const[a,b]=await Promise.all([appGet("protests/"+k+"/"+m.uid),appGet("protestReviews/"+k+"/"+m.uid)]);S.prMine={key:k+m.uid,list:a||{},rev:b||{}};draw();}
+V.protest=()=>{const m=me(),i=selInfo(),back='<div><button class="btn sm ghost" data-act="nav" data-arg="penalties">← Penalties</button></div>';
+  let h='<section class="stack">'+back+'<div class="hero"><div class="eyebrow">Race control</div><h1 class="track">Protests and appeals</h1><div class="rule"></div><p style="margin:10px 0 0">A <b>protest</b> asks the stewards to review another driver\'s conduct in a race. An <b>appeal</b> asks a panel to review a penalty you received. Include a replay of the incident and a short explanation of what rule you believe was broken. Filing closes when practice opens for the next race in this series; late filings aren\'t accepted.</p></div>';
+  if(!authOn())return h+empty("Not available here","Open the league website at inrs.page to file.")+"</section>";
+  if(!m)return h+'<div class="panel"><p>Sign in with Discord to file a protest or appeal. Only league admins see what you send.</p>'+authBar()+"</div></section>";
+  if(!S.prMine||S.prMine.key!==i.key+m.uid||S.prMine.loading){prMineLoad();return h+loading()+"</section>";}
+  const mine=Object.entries(S.prMine.list).map(([id,v])=>Object.assign({id},prClean(v))).filter(x=>x.at).sort((a,b)=>b.at-a.at),R=S.prMine.rev||{};
+  if(mine.length)h+='<div class="panel"><div class="lt">Your filings</div><div class="list">'+mine.map(x=>{const r=S.races.find(q=>q.id===x.race),rv=R[x.id]||{};
+    return'<div class="adminrow"><div class="t"><b>'+(x.type==="appeal"?"Appeal":"Protest")+"</b> · "+esc(r?"Rd "+(r.round??"?")+" · "+trackOf(r.track).label:x.race)+(x.against?" · "+esc(x.against):"")+'<div class="small muted">Sent '+fmtShort(new Date(x.at).toISOString())+(rv.decision?' · <span style="color:var(--fg)">'+esc(rv.decision)+"</span>":"")+'</div></div><span class="appst appst-'+(rv.status==="upheld"?"accepted":rv.status==="denied"?"declined":rv.status==="reviewing"?"reviewing":rv.status==="closed"?"waitlist":"new")+'">'+esc(prStatus(rv.status))+"</span></div>";}).join("")+"</div></div>";
+  const open=prOpenRaces();if(!open.length)return h+'<div class="panel"><p>Nothing is open for filing right now. Filing opens after each race and closes when practice opens for the next one.</p></div></section>';
+  const f=S.forms.pr||(S.forms.pr={type:"protest",race:open[open.length-1].id}),r=S.races.find(q=>q.id===f.race)||open[open.length-1],dl=prDeadline(r);
+  const drivers=S.drivers.filter(d=>d.active!==false).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+  return h+'<div class="panel"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px"><div class="lt">File a protest or appeal</div>'+authBar()+'</div><div class="fgrid">'+
+    field("Type",'<select data-f="pr.type" data-change="prrace"><option value="protest"'+(f.type!=="appeal"?" selected":"")+'>Protest (another driver\'s conduct)</option><option value="appeal"'+(f.type==="appeal"?" selected":"")+">Appeal (a penalty I received)</option></select>")+
+    field("Race",'<select data-f="pr.race" data-change="prrace">'+open.map(q=>'<option value="'+esc(q.id)+'"'+(q.id===r.id?" selected":"")+">Rd "+esc(q.round??"?")+" · "+esc(trackOf(q.track).label)+"</option>").join("")+"</select>")+
+    field("Lap",'<input data-f="pr.lap" inputmode="numeric" value="'+esc(f.lap||"")+'" placeholder="e.g. 57">')+
+    field(f.type==="appeal"?"Penalty you're appealing":"Driver involved",f.type==="appeal"?'<input data-f="pr.against" value="'+esc(f.against||"")+'" placeholder="e.g. EOL next race for lap 57 contact">':'<select data-f="pr.against"><option value="">Choose a driver</option>'+drivers.map(d=>'<option'+(f.against===d.name?" selected":"")+">"+esc(d.name)+"</option>").join("")+"</select>")+
+    field("Replay link",'<input data-f="pr.replay" value="'+esc(f.replay||"")+'" placeholder="YouTube, Streamable or a clip link">')+"</div>"+
+    '<label class="f" style="margin-top:10px">What happened, and which rule was broken<textarea data-f="pr.text" rows="5" maxlength="3000">'+esc(f.text||"")+"</textarea></label>"+
+    (dl?'<p class="hint">Filing for this race closes '+esc(fmtDate(dl.toISOString()))+" at "+esc(fmtTime(dl.toISOString())||"8:00 PM ET")+", when practice opens for the next race.</p>":"")+
+    '<div class="row"><button class="btn primary" data-act="prsubmit">Send to race control</button></div></div></section>';};
+/* ---- admin ---- */
+async function prAdminLoad(){const k=selInfo().key;S.prAll={key:k,loading:true};const[a,b]=await Promise.all([appGet("protests/"+k),appGet("protestReviews/"+k)]);S.prAll={key:k,list:a||{},rev:b||{}};draw();}
+V.protests=()=>{const m=me(),back='<div><button class="btn sm ghost" data-act="siteadmin">← Admin</button></div>';
+  if(!m||!isSiteAdminMe())return'<section class="stack">'+back+empty("Admins only","Sign in with an admin account to see protests and appeals.")+"</section>";
+  const k=selInfo().key;if(!S.prAll||S.prAll.key!==k){prAdminLoad();return'<section class="stack">'+back+loading()+"</section>";}if(S.prAll.loading)return'<section class="stack">'+back+loading()+"</section>";
+  const rows=[];Object.entries(S.prAll.list).forEach(([uid,L])=>Object.entries(L||{}).forEach(([id,v])=>{const x=prClean(v);if(x)rows.push(Object.assign({uid,id,rv:((S.prAll.rev||{})[uid]||{})[id]||{}},x));}));rows.sort((a,b)=>b.at-a.at);
+  let h='<section class="stack">'+back+'<div class="sechead"><div class="lt">Protests and appeals · '+esc(selInfo().year+" "+serName(selInfo().series,selInfo().year))+'</div><button class="btn sm" data-act="prreload">Refresh</button></div>';
+  if(!rows.length)return h+empty("Nothing filed yet","Drivers file from the Penalties tab (File a protest or appeal).")+"</section>";
+  return h+'<div class="list">'+rows.map(x=>{const r=S.races.find(q=>q.id===x.race),open=S.prOpen===x.uid+"/"+x.id,dl=r?prDeadline(r):null,late=dl&&x.at>dl.getTime();
+    return'<div class="panel" style="padding:12px 14px"><div class="row" style="justify-content:space-between;align-items:center;cursor:pointer" data-act="propen" data-arg="'+esc(x.uid+"/"+x.id)+'"><div><b>'+(x.type==="appeal"?"Appeal":"Protest")+"</b> from "+esc(x.name)+' <span class="appst appst-'+(x.rv.status==="upheld"?"accepted":x.rv.status==="denied"?"declined":x.rv.status==="reviewing"?"reviewing":x.rv.status==="closed"?"waitlist":"new")+'">'+esc(prStatus(x.rv.status))+"</span>"+(late?' <span class="small" style="color:var(--bad)">late</span>':"")+
+      '<div class="small muted">'+esc(r?"Rd "+(r.round??"?")+" · "+trackOf(r.track).label:x.race)+(x.lap?" · lap "+esc(x.lap):"")+(x.against?" · "+esc(x.against):"")+'</div></div><span class="small muted">'+fmtShort(new Date(x.at).toISOString())+(open?" ▲":" ▼")+"</span></div>"+
+      (open?'<div style="margin-top:10px"><p style="white-space:pre-line;margin:0 0 8px">'+esc(x.text)+"</p>"+(safeUrl(x.replay)?'<p><a href="'+esc(safeUrl(x.replay))+'" target="_blank" rel="noopener">Open the replay ↗</a></p>':(x.replay?'<p class="small muted">Replay: '+esc(x.replay)+"</p>":'<p class="small" style="color:var(--bad)">No replay link</p>'))+'<p class="small muted">Discord ID <code>'+esc(x.uid)+"</code></p>"+
+        '<div class="fgrid">'+field("Status",'<select id="prSt">'+PR_STATUS.map(([kk,l])=>'<option value="'+kk+'"'+((x.rv.status||"")===kk?" selected":"")+">"+esc(l)+"</option>").join("")+"</select>")+field("Decision (the driver sees this)",'<input id="prDec" value="'+esc(x.rv.decision||"")+'" placeholder="e.g. Penalty upheld: contact was avoidable">')+"</div>"+
+        '<div class="row" style="margin-top:10px"><button class="btn sm primary" data-act="prreview" data-arg="'+esc(x.uid+"/"+x.id)+'">Save decision</button><button class="btn sm" data-act="steward">Open steward tools</button></div></div>':"")+"</div>";}).join("")+"</div></section>";};
+async function prNotify(uid,id){try{await fetch(AUTH_URL+"/protest-notify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({season:selInfo().key,uid,id})});}catch(e){}}
+const CAL_ACT={calopen(){S.calOpen=!S.calOpen;draw();},async calcopy(u){try{await navigator.clipboard.writeText(u);toast("Calendar link copied. Paste it into your calendar app's \u201csubscribe\u201d or \u201cfrom URL\u201d option.");}catch(e){prompt("Copy this calendar link:",u);}}};
+const PR_ACT={
+  protest(){S.view="protest";setHash();draw();window.scrollTo(0,0);},
+  protests(){S.view="protests";setHash();draw();window.scrollTo(0,0);},
+  prreload(){S.prAll=null;draw();},
+  propen(a){S.prOpen=S.prOpen===a?null:a;draw();},
+  async prsubmit(){const m=me(),f=S.forms.pr||{},k=selInfo().key,r=S.races.find(q=>q.id===f.race);if(!m||!r)return;const dl=prDeadline(r);
+    if(dl&&Date.now()>dl.getTime())return toast("Filing for that race closed when practice opened for the next race.",true);
+    if(!String(f.text||"").trim())return toast("Explain what happened and which rule was broken.",true);if(f.type!=="appeal"&&!f.against)return toast("Choose the driver involved.",true);
+    if(!String(f.replay||"").trim()&&!confirm("Send without a replay link? Protests need a replay of the incident."))return;
+    const id=Date.now().toString(36)+Math.random().toString(36).slice(2,5),v={type:f.type==="appeal"?"appeal":"protest",race:r.id,raceLabel:("Rd "+(r.round??"?")+" "+trackOf(r.track).label).slice(0,60),lap:String(f.lap||"").slice(0,10),against:String(f.against||"").slice(0,80),replay:String(f.replay||"").trim().slice(0,400),text:String(f.text).trim().slice(0,3000),name:String(m.name||"").slice(0,60),at:Date.now()};
+    if(await authPut("protests/"+k+"/"+m.uid+"/"+id,v)===null)return toast("Couldn't send it. Try again, or message an admin on Discord.",true);
+    prNotify(m.uid,id);S.forms.pr=null;S.prMine=null;toast("Sent to race control. You'll see the decision here.");draw();window.scrollTo(0,0);},
+  async prreview(a){const[uid,id]=String(a).split("/"),st=val("prSt"),dec=val("prDec"),k=selInfo().key,v=st||dec?{status:st||null,decision:dec||null,by:me().uid,at:Date.now()}:null;
+    if(await authPut("protestReviews/"+k+"/"+uid+"/"+id,v)===null&&v)return toast("Couldn't save.",true);S.prAll.rev[uid]=S.prAll.rev[uid]||{};S.prAll.rev[uid][id]=v||{};prNotify(uid,id);toast("Decision saved. The driver can see it.");draw();}};
+
 const ACT={legacy:a=>{S.view="legacy";S.legacySer=a||"xfinity";S.legacyAll=false;setHash();draw();window.scrollTo(0,0);},legacyall:()=>{S.legacyAll=!S.legacyAll;draw();},rivser:a=>{S.rivSer=a||"";render();},rivyr:a=>{S.rivYr=+a||0;render();},
   ...RW_ACT,
   ...DOTR_ACT,
@@ -2414,6 +2572,9 @@ const ACT={legacy:a=>{S.view="legacy";S.legacySer=a||"xfinity";S.legacyAll=false
   ...STW_ACT,
   ...ADM_ACT,
   ...APP_ACT,
+  ...PURSE_ACT,
+  ...PR_ACT,
+  ...CAL_ACT,
   oddsmkt(k){S.oddsMkt=k;draw();},
   career(id){S.view="career";S.careerId=id;setHash();draw();window.scrollTo(0,0);},
   recser(k){S.recSeries=k;draw();},
@@ -2483,6 +2644,7 @@ const ACT={legacy:a=>{S.view="legacy";S.legacySer=a||"xfinity";S.legacyAll=false
     await write(()=>root().set(data),"Settings saved");}
 };
 const CHANGE={
+  prrace(){draw();},
   stwrace(el){S.stwRace=el.value;S.forms.inc=null;draw();},
   wifin(el){const W=S.whatIf;if(!W)return;const x=W.p[el.dataset.id]=W.p[el.dataset.id]||{fin:0,bonus:0};x.fin=int(el.value)||0;keepWhatIf();},
   wibon(el){const W=S.whatIf;if(!W)return;const x=W.p[el.dataset.id]=W.p[el.dataset.id]||{fin:0,bonus:0};x.bonus=int(el.value)||0;keepWhatIf();},
@@ -2553,12 +2715,12 @@ document.addEventListener("focusout",()=>setTimeout(()=>{if(S.pending&&!isTyping
 let gcLast=null;
 function gcTrack(){try{const g=window.goatcounter;if(!S.static||!g||typeof g.count!=="function")return;
   const key="/"+S.view+(isMain()?"":"/"+S.sel);if(key===gcLast)return;gcLast=key;
-  const tab=(TABS.find(t=>t[0]===S.view)||[0,S.view==="career"?"Career":S.view==="legacy"?"Series legacy":S.view==="awards"?"Awards":S.view==="provisional"?"Provisional results":S.view==="steward"?"Steward tools":S.view==="siteadmin"?"League admin":S.view==="apply"?"Apply":S.view==="applications"?"Applications":S.view==="compare"?"Head to head":S.view])[1];
+  const tab=(TABS.find(t=>t[0]===S.view)||[0,S.view==="career"?"Career":S.view==="legacy"?"Series legacy":S.view==="awards"?"Awards":S.view==="provisional"?"Provisional results":S.view==="steward"?"Steward tools":S.view==="siteadmin"?"League admin":S.view==="apply"?"Apply":S.view==="applications"?"Applications":S.view==="purses"?"Race purses":S.view==="protest"||S.view==="protests"?"Protests and appeals":S.view==="compare"?"Head to head":S.view])[1];
   g.count({path:key,title:tab+(isMain()?"":" · "+S.sel)});}catch(e){}}
 window.__gcReady=()=>{gcLast=null;gcTrack();};
 function draw(){S.calc=compute();if(S.mode!=="loading")setHash();const st=S.calc.st,parts=String(st.name||DEF.name).trim().split(/\s+/);
   document.getElementById("mark").textContent=parts[0];document.getElementById("series").textContent=parts.slice(1).join(" ");document.getElementById("season").textContent=st.season||"";
-  S.liveTabShown=liveActive();document.getElementById("tabs").innerHTML=TABS.filter(t=>(t[0]!=="admin"||(S.admin&&isMain()))&&(t[0]!=="siteadmin"||(S.static&&isSiteAdminMe()))&&(t[0]!=="apply"||S.view==="apply"||(S.static&&authOn()&&(appIsOpen(appForm())||!!(S.app&&S.app.mine))))&&(t[0]!=="live"||S.liveTabShown||S.view==="live")).map(t=>'<button class="tab" data-act="nav" data-arg="'+t[0]+'"'+(S.view===t[0]||((S.view==="career"||S.view==="legacy"||S.view==="awards")&&t[0]==="records")||(S.view==="provisional"&&t[0]==="home")||(S.view==="steward"&&t[0]==="penalties")||(S.view==="applications"&&t[0]==="siteadmin")||(S.view==="compare"&&t[0]==="drivers")||(S.view==="bets"&&t[0]==="odds")?' aria-current="page"':"")+">"+(t[0]==="live"&&liveActive()?'<span class="ldot"></span> ':"")+(t[0]==="apply"?'<span class="applytab">'+(S.app&&S.app.mine?"My application":t[1])+"</span>"+(appUnseen()&&S.view!=="apply"?'<span class="ldot" style="margin-left:6px" title="Your application status changed"></span>':""):t[1])+"</button>").join("");
+  S.liveTabShown=liveActive();document.getElementById("tabs").innerHTML=TABS.filter(t=>(t[0]!=="admin"||(S.admin&&isMain()))&&(t[0]!=="siteadmin"||(S.static&&isSiteAdminMe()))&&(t[0]!=="apply"||S.view==="apply"||(S.static&&authOn()&&(appIsOpen(appForm())||!!(S.app&&S.app.mine))))&&(t[0]!=="live"||S.liveTabShown||S.view==="live")).map(t=>'<button class="tab" data-act="nav" data-arg="'+t[0]+'"'+(S.view===t[0]||((S.view==="career"||S.view==="legacy"||S.view==="awards")&&t[0]==="records")||(S.view==="provisional"&&t[0]==="home")||(S.view==="steward"&&t[0]==="penalties")||((S.view==="applications"||S.view==="purses"||S.view==="protests")&&t[0]==="siteadmin")||(S.view==="protest"&&t[0]==="penalties")||(S.view==="compare"&&t[0]==="drivers")||(S.view==="bets"&&t[0]==="odds")?' aria-current="page"':"")+">"+(t[0]==="live"&&liveActive()?'<span class="ldot"></span> ':"")+(t[0]==="apply"?'<span class="applytab">'+(S.app&&S.app.mine?"My application":t[1])+"</span>"+(appUnseen()&&S.view!=="apply"?'<span class="ldot" style="margin-left:6px" title="Your application status changed"></span>':""):t[1])+"</button>").join("");
   if(S.view==="admin"&&!S.admin&&S.mode!=="loading")S.view="home";
   const sw=document.getElementById("switch");if(sw){const h=switcher();sw.hidden=!h;if(!isTyping()||!sw.contains(document.activeElement))sw.innerHTML=h;}
   const body=(S.mode==="live"&&!S.loaded)||S.mode==="loading"||S.selLoading?loading():(V[S.view]||V.home)();

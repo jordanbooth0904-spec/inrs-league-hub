@@ -76,3 +76,12 @@ The site calls `/app-notify` after someone applies and after an admin saves a re
 application from the database with the service account (so callers can't post made-up content), and records
 the thread in `/appDiscord/<form>/<uid>` (not readable by anyone through the site). It only posts when
 something changed. In Admin > Applications, "Post all to Discord" posts applications sent before this was set up.
+
+## Protests and appeals to Discord, and the race calendar
+
+- Protests and appeals filed on the site (Penalties > File a protest or appeal) get their own thread in a staff forum,
+  with each admin decision added. Set `PROTESTS_WEBHOOK` (Secret) to a webhook in a staff-only forum channel; if it
+  isn't set they go to the `APPS_WEBHOOK` forum. Threads are recorded at `/protestDiscord/...` (service account only).
+- `/calendar/cup.ics`, `/calendar/trucks.ics` and `/calendar/all.ics` are subscribable calendars built on request from
+  the site's schedule and the Admin tab's schedule edits. The Schedule page's "Add to calendar" button links to them.
+These need the current `worker.js` deployed (Cloudflare > Workers & Pages > inrs-signin > Edit code > Deploy).

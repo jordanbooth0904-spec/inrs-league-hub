@@ -34,7 +34,7 @@ def main():
     ap.add_argument('--stewards'); ap.add_argument('--admin')
     a = ap.parse_args()
     X = json.load(open(a.export)); D = json.load(open(a.data))
-    FIXED = {}
+    FIXED, SUBS = {}, {}
     if a.admin:  # schedule edits made in the site's Admin tab
         for rid, v in (json.load(open(a.admin)).get('overrides') or {}).items():
             r = next((q for q in D['races'] if q['id'] == rid), None)
@@ -50,6 +50,7 @@ def main():
             if v.get('nonPoints'): r['exhibition'] = True
             if v.get('stageLap'): FIXED[rid] = int(v['stageLap'])
         D['races'].sort(key=lambda q: (q.get('round') or 0))
+        SUBS = json.load(open(a.admin)).get('subs') or {}  # {raceId: {originalDriverId: {name, custId}}}
         ent = json.load(open(a.admin)).get('entries') or {}
         if ent:  # the entry list: entered drivers get number/team/tier (and iRacing ID); everyone else is inactive
             byid = {d['id']: d for d in D['drivers']}
@@ -103,7 +104,18 @@ def main():
             print('  no scheduled race for', x['track'], day, '(subsession %s) - skipped' % x['subsession']); continue
         r = cand[0]; r['irSubsession'] = x['subsession']
         duel = 'duel' in (r.get('name') or '').lower()
-        ids = {res['cust']: who(res) for res in x['results']}
+        # substitutes: whoever drove for a regular driver scores for that driver (rule book: Substitute drivers)
+        sub_by_cust, sub_by_name = {}, {}
+        for orig, v in (SUBS.get(r['id']) or {}).items():
+            if v.get('custId'): sub_by_cust[str(v['custId'])] = (orig, v)
+            if v.get('name'): sub_by_name[nkey(v["name"])] = (orig, v)
+        subbed = {}
+        for res in x['results']:
+            m = sub_by_cust.get(str(res['cust'])) or sub_by_name.get(nkey(res["name"]))
+            if m: subbed[res['cust']] = m
+        ids = {res['cust']: subbed[res['cust']][0] if res['cust'] in subbed else who(res) for res in x['results']}
+        for c, (orig, v) in subbed.items():
+            print('  Rd %s: %s drove for %s' % (r['round'], v.get('name'), orig))
         stage_ids = r.get('stageOverride') or [ids[c] for c in x['stage'] if c in ids]
         stage_lap = x['stageLap']
         sl = (STW.get(r['id']) or {}).get('stageLap') or FIXED.get(r['id'])
@@ -121,7 +133,9 @@ def main():
         r['results'] = [{'driverId': ids[res['cust']], 'fin': res['fin'], 'start': res['start'], 'car': res['car'] or drivers[ids[res['cust']]].get('number', ''),
                          'pts': P[ids[res['cust']]]['total'], 'stage': P[ids[res['cust']]]['stage'], 'bonus': P[ids[res['cust']]]['bonus'],
                          'pen': P[ids[res['cust']]]['pen'], 'lapsComp': res['laps'], 'lapsLed': res['led'], 'inc': res['inc'],
-                         'status': res['status'] or 'Running', 'bestLap': res['best']} for res in sorted(x['results'], key=lambda q: q['fin'])]
+                         'status': res['status'] or 'Running', 'bestLap': res['best'],
+                         **({'sub': {'name': subbed[res['cust']][1].get('name') or res['name'], 'custId': str(res['cust'])}} if res['cust'] in subbed else {})}
+                        for res in sorted(x['results'], key=lambda q: q['fin'])]
         r['status'] = 'complete'; r['source'] = 'iracing'; r['stageLap'] = stage_lap
         done.append((r['round'], r['track'], stage_lap, len(x['results'])))
     print('imported:', done or 'nothing')
