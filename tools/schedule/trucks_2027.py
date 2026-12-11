@@ -15,8 +15,8 @@ ET = ZoneInfo('America/New_York')
 R = [
     ('2027-02-19', 'Daytona International Speedway Oval', 100, None, '', ''),
     ('2027-02-27', 'EchoPark Speedway (Atlanta) Oval', 135, None, '', ''),
-    # Streets of St. Petersburg isn't on iRacing; 2026 INRS used Circuit Gilles Villeneuve (37 laps) for this slot.
-    ('2027-03-06', 'Circuit Gilles Villeneuve', None, 37, '', 'Stands in for the Streets of St. Petersburg'),
+    # iRacing added the St. Petersburg Street Circuit in 2026 Season 2; the real Truck race is 80 laps (2026).
+    ('2027-03-06', 'St. Petersburg Street Circuit', 80, None, '', ''),
     ('2027-04-02', 'Darlington Raceway', 147, None, '', ''),
     ('2027-04-09', 'Bristol Motor Speedway Single Pit Roads', 250, None, '', ''),
     ('2027-04-30', 'Texas Motor Speedway Oval', 167, None, '', ''),
