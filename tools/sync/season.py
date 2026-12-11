@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 DATA = os.path.join(ROOT, 'data')
 TZ = ZoneInfo('America/Indiana/Indianapolis')
-MAIN = ('cup', 2026)
+MAIN = ('cup', 2027)
 LABEL = {'cup': 'Cup', 'xfinity': 'Xfinity', 'trucks': 'Truck'}
 RENAMED = {('xfinity', 2026): "O'Reilly"}  # Xfinity Series became the O'Reilly Series in 2026
 FINAL = {'xfinity': 2026}  # last season ever run; once it is complete the weekly sync stops exporting it

@@ -9,7 +9,7 @@
       Updates data.json in place, prints a summary, and writes tools/sync/out/db_docs.json:
       the Claude app database documents that changed ({collection, doc_id, data, exists}).
 """
-import json, re, sys, os, datetime
+import sys, json, re, sys, os, datetime
 from zoneinfo import ZoneInfo
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
@@ -55,6 +55,8 @@ def checksum(rows):
 
 def main():
     d = json.load(open(DATA))
+    if str(d.get('settings', {}).get('season')) != '2026':  # SimRacerHub was retired after 2026; 2027 is scored from iRacing
+        sys.exit('data.json is the %s season. The SimRacerHub sync only ever covered 2026; nothing to do.' % d.get('settings', {}).get('season'))
     if '--known' in sys.argv:
         print(json.dumps([r['srhId'] for r in d['races'] if r.get('status') == 'complete' and r.get('srhId')]))
         return

@@ -1,3 +1,13 @@
+# RETIRED (December 2026): do not run
+
+The 2026 seasons are over and SimRacerHub is no longer used. Since Dec 10, 2026, `data.json` is the **2027** Cup season,
+scored from iRacing (`tools/iracing/README.md`). `apply.py` refuses to write to it.
+
+If you are the scheduled "INRS site sync" task: do nothing else. Report "The SimRacerHub sync is retired; 2027 results
+come from the iRacing import" and stop.
+
+---
+
 # Weekly sync: SimRacerHub + YouTube → INRS League Hub
 
 Runs after each Thursday race. Updates `data.json` (the public website at

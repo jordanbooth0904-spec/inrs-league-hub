@@ -327,9 +327,9 @@ td.fl{color:#b06cff;font-weight:700}
 "use strict";
 const TABS=[["home","Home"],["apply","Apply"],["live","Live"],["standings","Standings"],["schedule","Schedule"],["tracks","Tracks"],["drivers","Drivers"],["records","Records"],["odds","Sportsbook"],["recaps","Recaps"],["penalties","Penalties"],["rules","Rules"],["siteadmin","Admin"],["admin","Admin"]];
 const DEFAULT_POINTS=[40].concat(Array.from({length:35},(_,i)=>35-i));
-const DEF={name:"INRS Cup Series",season:"2026",discord:"",sponsorName:"40XLI Driver Academy",sponsorUrl:"",hubUrl:"",youtubeUrl:"",liveUrl:"",maxPerRace:66,points:{table:DEFAULT_POINTS,ledLap:1,mostLed:1},rules:[]};
+const DEF={name:"INRS Cup Series",season:"2027",discord:"",sponsorName:"40XLI Driver Academy",sponsorUrl:"",hubUrl:"",youtubeUrl:"",liveUrl:"",maxPerRace:66,points:{table:DEFAULT_POINTS,ledLap:1,mostLed:1},rules:[]};
 
-const S={history:[],static:false,stdView:"drivers",trackSel:null,cmp:null,view:"home",mode:"loading",admin:false,db:null,settingsRaw:null,drivers:[],races:[],penalties:[],official:null,M:{drivers:[],races:[],penalties:[],official:null,history:[],settingsRaw:null},idx:null,sel:"cup-2026",arch:{},selLoading:false,
+const S={history:[],static:false,stdView:"drivers",trackSel:null,cmp:null,view:"home",mode:"loading",admin:false,db:null,settingsRaw:null,drivers:[],races:[],penalties:[],official:null,M:{drivers:[],races:[],penalties:[],official:null,history:[],settingsRaw:null},idx:null,sel:"cup-2027",arch:{},selLoading:false,
   ready:{s:false,d:false,r:false,p:false,o:false},loaded:false,driverSel:null,raceOpen:null,adminTab:"results",
   forms:{},confirm:null,pending:false,busy:false,calc:null};
 
@@ -343,7 +343,7 @@ function settings(){const r=S.settingsRaw||{};const p=Object.assign({},DEF.point
   if(!Array.isArray(p.table)||!p.table.length)p.table=DEFAULT_POINTS;
   return Object.assign({},DEF,r,{points:p,rules:Array.isArray(r.rules)?r.rules:[]});}
 /* ---------- seasons ---------- */
-const MAINKEY="cup-2026",SERIES=[["cup","Cup"],["xfinity","O'Reilly"],["trucks","Trucks"]];
+const MAINKEY="cup-2027",SERIES=[["cup","Cup"],["xfinity","O'Reilly"],["trucks","Trucks"]];
 /* The Xfinity Series became the O'Reilly Series in 2026, and 2026 is its final season. */
 const SER_RENAME={xfinity:[[2026,"O'Reilly"]]},SER_FINAL={xfinity:2026};
 function serName(k,y){const r=(SER_RENAME[k]||[]).filter(x=>+y>=x[0]).pop();return r?r[1]:({cup:"Cup",xfinity:"Xfinity",trucks:"Trucks"}[k]||k);}
@@ -356,7 +356,7 @@ const noStatTag=r=>(/clash/i.test(String((r&&(r.name||r.event))||""))?"Clash":"D
 function markDuels(races){(races||[]).forEach(r=>{if(r&&isDuel(r)){r.exhibition=true;r.duel=true;}});return races||[];}
 const duelFix=j=>{if(j)markDuels(j.races);return j;};
 const isMain=()=>S.sel===MAINKEY;
-const selInfo=()=>(S.idx&&S.idx.seasons.find(x=>x.key===S.sel))||{key:MAINKEY,series:"cup",year:2026,main:true};
+const selInfo=()=>(S.idx&&S.idx.seasons.find(x=>x.key===S.sel))||{key:MAINKEY,series:"cup",year:2027,main:true};
 function applySel(){const M=S.M,a=isMain()?null:S.arch[S.sel];
   const i=selInfo(),ih=((S.idx||{}).history||{})[i.series];
   /* Track history comes from seasons.json for every season (built from the season files), so the current season and the archives always agree.
@@ -388,7 +388,7 @@ function switcher(){if(!S.idx)return"";const i=selInfo(),L=S.idx.seasons;
     '<select class="yearsel" data-change="season" aria-label="Season">'+years.map(x=>'<option value="'+esc(x.key)+'"'+(x.key===S.sel?" selected":"")+">"+x.year+(SER_FINAL[x.series]===+x.year?" (final)":"")+"</option>").join("")+"</select>";}
 function archBar(){if(isMain()||!S.idx||S.view==="records"||S.view==="career"||S.view==="legacy")return"";const i=selInfo(),done=S.calc&&S.calc.races.length&&!S.calc.next;
   const F=serFinalInfo(i.series);
-  return'<div class="archbar"><span>Viewing the <b>'+i.year+" "+esc(settings().name.replace(/^INRS\s*/,""))+"</b>"+(done?" archive":"")+(F?(+i.year===F.year?(F.ended?" · the final season of the series":" · the final season"):""):"")+"</span>"+(F?'<button class="btn sm" data-act="legacy" data-arg="'+i.series+'">Series legacy</button>':"")+'<button class="btn sm ghost" data-act="season" data-arg="'+MAINKEY+'" style="margin-left:auto">Back to 2026 Cup</button></div>';}
+  return'<div class="archbar"><span>Viewing the <b>'+i.year+" "+esc(settings().name.replace(/^INRS\s*/,""))+"</b>"+(done?" archive":"")+(F?(+i.year===F.year?(F.ended?" · the final season of the series":" · the final season"):""):"")+"</span>"+(F?'<button class="btn sm" data-act="legacy" data-arg="'+i.series+'">Series legacy</button>':"")+'<button class="btn sm ghost" data-act="season" data-arg="'+MAINKEY+'" style="margin-left:auto">Back to '+MAINKEY.split("-")[1]+' Cup</button></div>';}
 /* League dates are Eastern: show the day the race runs in Indiana, not the day it falls on in the viewer's time zone. */
 function fmtDate(iso){if(!iso)return"Date TBA";const d=new Date(iso);if(isNaN(d))return"Date TBA";return d.toLocaleDateString(undefined,{timeZone:"America/New_York",weekday:"short",month:"short",day:"numeric",year:"numeric"});}
 function fmtShort(iso){if(!iso)return"TBA";const d=new Date(iso);if(isNaN(d))return"TBA";return d.toLocaleDateString(undefined,{timeZone:"America/New_York",month:"short",day:"numeric"});}
@@ -1447,7 +1447,11 @@ function champInfo(){if(!isMain())return null;const R=(S.M.races||[]).filter(r=>
   const off=S.M.official,last=Math.max(...R.map(r=>num(r.round,0)));if(!off||!off.rows||num(off.afterRound,0)<last)return null;
   const ch=off.rows.find(x=>x.pos===1),ru=off.rows.find(x=>x.pos===2);if(!ch)return null;const fin=[...R].sort((a,b)=>num(b.round,0)-num(a.round,0))[0];
   return{id:ch.driverId,row:ch,margin:ru?num(ch.pts,0)-num(ru.pts,0):null,ru,finale:fin,year:selInfo().year};}
-function championPanel(){const C=champInfo();if(!C)return"";const c=S.calc,s=c.D[C.id],d=(s&&s.driver)||drv(C.id)||{name:C.id},r=C.row;
+/* Before the main season's first race: the previous Cup champion, from the season index. */
+function defendingPanel(){if(!isMain()||(S.M.races||[]).some(r=>r.status==="complete"))return"";const y=+selInfo().year-1,p=((S.idx&&S.idx.seasons)||[]).find(x=>x.series==="cup"&&+x.year===y&&x.champion);if(!p)return"";
+  return'<div class="panel provp" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap"><div style="flex:1;min-width:200px"><div class="eyebrow">Defending champion</div><div style="font:900 24px/1.1 var(--display);text-transform:uppercase;font-style:italic">'+(p.championId&&drv(p.championId)?dlink(p.championId):esc(p.champion))+'</div><div class="small muted">'+y+" INRS Cup Series champion</div></div>"+
+    '<button class="btn sm" data-act="season" data-arg="'+esc(p.key)+'">See the '+y+" season</button></div>";}
+function championPanel(){const C=champInfo();if(!C)return defendingPanel();const c=S.calc,s=c.D[C.id],d=(s&&s.driver)||drv(C.id)||{name:C.id},r=C.row;
   const fw=(C.finale.results||[]).find(x=>int(x.fin)===1),mine=(C.finale.results||[]).find(x=>x.driverId===C.id);
   const field=c.standings.filter(x=>x.starts>0).sort((a,b)=>a.driver.name.localeCompare(b.driver.name));
   return'<section class="panel champ26"><div class="eyebrow">'+esc(C.year)+' INRS Cup Series champion</div><h1 class="champname">'+dlink(C.id)+"</h1>"+

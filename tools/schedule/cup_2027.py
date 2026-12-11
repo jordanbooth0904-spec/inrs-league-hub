@@ -1,4 +1,4 @@
-"""Builds data/cup-2027.json: the 2027 INRS Cup schedule.
+"""Writes the 2027 INRS Cup schedule into data.json (the main season since Dec 2026).
 
 Follows NASCAR's 2027 Cup schedule (released Aug 26, 2026). INRS races are on the Thursday before each NASCAR
 race at 8 PM Eastern, and the Duels run a week before the Daytona 500, as in 2026. Every race is 50% of the real
@@ -65,7 +65,7 @@ def thursday_before(day, kind):
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     root = os.path.join(here, '..', '..')
-    main26 = json.load(open(os.path.join(root, 'data.json')))
+    main26 = json.load(open(os.path.join(root, 'data.json')))  # the 2027 season
     races = []
     for i, (day, track, real, laps, name, note, kind) in enumerate(R, 1):
         laps = laps or math.ceil(real / 2)
@@ -78,12 +78,12 @@ def main():
         if note:
             r['note'] = note
         races.append(r)
-    drivers = [dict(d, team=d.get('team', '')) for d in main26['drivers']]
-    out = {'series': 'cup', 'year': 2027, 'seasonId': None, 'updated': datetime.datetime.now(ET).isoformat(timespec='seconds'),
-           'settings': {'name': 'INRS Cup Series', 'season': '2027', 'maxPerRace': 66, 'hubUrl': ''},
-           'drivers': drivers, 'races': races, 'penalties': [],
-           'official': {'rows': [], 'teams': [], 'source': 'inrs'}}
-    json.dump(out, open(os.path.join(root, 'data', 'cup-2027.json'), 'w'), separators=(',', ':'))
+    # 2027 is the main season (data.json since Dec 2026): only the schedule is rewritten, and only before racing starts.
+    if any(r.get('status') == 'complete' for r in main26['races']) or str(main26['settings'].get('season')) != '2027':
+        raise SystemExit('data.json is not an unraced 2027 season; edit races in the site Admin instead.')
+    main26['races'] = races
+    main26['updated'] = datetime.datetime.now(ET).isoformat(timespec='seconds')
+    json.dump(main26, open(os.path.join(root, 'data.json'), 'w'), indent=2, ensure_ascii=False)
     for r in races:
         print(r['round'], r['date'][:10], r['laps'], r.get('stageLap', '-'), r['track'], r['name'], r.get('note', ''))
 
