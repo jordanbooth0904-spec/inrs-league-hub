@@ -38,7 +38,7 @@ sec(L, "League membership options and dues", """
 | Tier 3 · Open | $65 | No guaranteed starting position. Season payout percentage depends on points and attendance. |
 | Tier 4 · Crown Jewel Ringer | $50 | Limited starts, no guaranteed starting position, and no season payout eligibility. |
 
-There will be 30 charters: 20 Tier 1 and 10 Tier 2, administered within one charter pool. Open entries must qualify when entries exceed the race-field limit.
+There will be 30 charters, shared between Tier 1 and Tier 2 and administered within one charter pool. Open entries must qualify when entries exceed the race-field limit.
 
 The defending champion will receive a free entry into a Tier 4 charter, with the option to upgrade to the tier of their choice.
 
