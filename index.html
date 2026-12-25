@@ -2305,7 +2305,7 @@ const ADM_ACT={
    The form (title, intro, open/closed, closing date, questions) is edited by admins and stored at /site/appForm. */
 const APP_TYPES=[["text","Short answer"],["long","Paragraph"],["choice","Pick one"],["number","Number"],["check","Checkbox (agree)"]];
 const APP_STATUS=[["","New"],["reviewing","Reviewing"],["accepted","Accepted"],["waitlist","Waitlist"],["declined","Declined"]];
-const APP_DEFAULT={form:"2027",open:false,closes:"",discord:"https://discord.gg/gkVhR2w58",title:"INRS 2027 Driver Application",
+const APP_DEFAULT={form:"2027",open:false,closes:"",discord:"https://discord.gg/snU7gbN9k",title:"INRS 2027 Driver Application",
   intro:"Apply for a seat in the 2027 INRS season. Sign in with Discord so we can reach you. League admins review every application and will contact you on Discord.",
   questions:[
     {id:"name",label:"Full name (as it appears on iRacing)",type:"text",required:true},
@@ -2322,7 +2322,7 @@ const APP_DEFAULT={form:"2027",open:false,closes:"",discord:"https://discord.gg/
 function cleanAppForm(f){if(!f||typeof f!=="object")return null;const T=(v,n)=>v==null?"":String(v).slice(0,n||200);
   const qs=(Array.isArray(f.questions)?f.questions:Object.values(f.questions||{})).filter(q=>q&&typeof q==="object"&&q.label).slice(0,40).map((q,i)=>({id:/^[\w-]{1,24}$/.test(q.id||"")?q.id:"q"+i,label:T(q.label,200),
     type:APP_TYPES.some(t=>t[0]===q.type)?q.type:"text",options:(Array.isArray(q.options)?q.options:[]).map(o=>T(o,80)).filter(Boolean).slice(0,20),required:q.required===true,help:T(q.help,200)}));
-  const dc=String(f.discord==null?APP_DEFAULT.discord:f.discord).trim();
+  let dc=String(f.discord==null?APP_DEFAULT.discord:f.discord).trim();if(/discord\.gg\/gkVhR2w58$/.test(dc))dc=APP_DEFAULT.discord;  // old invite replaced Dec 2026
   return{discord:/^https:\/\/(discord\.gg|discord\.com\/invite)\/[\w-]{2,40}$/.test(dc)?dc:"",form:/^[\w-]{1,20}$/.test(f.form||"")?f.form:"2027",open:f.open===true,closes:/^\d{4}-\d\d-\d\d$/.test(f.closes||"")?f.closes:"",title:T(f.title,120)||APP_DEFAULT.title,intro:T(f.intro,1500),questions:qs.length?qs:APP_DEFAULT.questions};}
 const appForm=()=>(S.site&&S.site.appForm)||APP_DEFAULT;
 const appIsOpen=f=>f.open&&!(f.closes&&new Date(f.closes+"T23:59:59")<new Date());
